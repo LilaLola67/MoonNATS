@@ -94,7 +94,7 @@ async fn open(
       WebSocket(@ws.Conn::connect(url))
     } else {
       let (host, port, _) = endpoint(url)
-      Tcp(@socket.Tcp::connect_to_host(host, port~))
+      Tcp(@socket.Tcp::connect_to_host(host, port=port.to_uint16()))
     }
     errdefer transport.close()
     if opts.tls_first && !websocket {

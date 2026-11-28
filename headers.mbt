@@ -1,9 +1,10 @@
 ///|
+#derive(Eq, Debug)
 pub(all) struct Headers {
   entries : Array[(String, String)]
   status : Int32?
   description : String
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend Headers with Eq::{equal, not_equal}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.6
+
+- Migrate all supported targets to MoonBit 1.0.0-rc1+3c0520448 and pin the compiler and core version in CI.
+- Update derived-trait syntax and remove unused async imports.
+- Adapt native TCP connections to the runtime's UInt16 port API after validating the endpoint range.
+- Wait for current JetStream metadata peers before continuing cluster tests after node restarts.
+- Verify real-server messaging, authentication, interoperability, package consumption and three-node failover with the new toolchain.
 ## 0.3.5
 
 - Dispatch managed pull deliveries as they arrive with a shared message and byte budget. Keep batch fetch semantics for manual consumers.

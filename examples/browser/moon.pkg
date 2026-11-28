@@ -1,6 +1,5 @@
 import {
   "LilaLola67/moonnats/client",
-  "moonbitlang/core/async",
   "moonbitlang/core/encoding/utf8",
 }
 

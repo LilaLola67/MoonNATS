@@ -1,8 +1,9 @@
 ///|
+#derive(Debug)
 pub(all) enum BufferRejectReason {
   PayloadTooLarge(Int32, Int32)
   HeadersUnsupported
-} derive(Debug)
+}
 
 ///|
 priv struct PublishFrame {

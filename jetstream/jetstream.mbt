@@ -1,4 +1,5 @@
 ///|
+#derive(Debug)
 pub(all) suberror JetStreamError {
   Api(Int32, Int32, String)
   Invalid(String)
@@ -7,7 +8,7 @@ pub(all) suberror JetStreamError {
   PublishDeadlineExceeded
   PublishOutcomeUnknown(String, String)
   WorkerDrainTimedOut
-} derive(Debug)
+}
 
 ///|
 pub extend JetStreamError with @debug.Debug::{to_repr}

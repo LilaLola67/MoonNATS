@@ -5,7 +5,6 @@ import {
   "LilaLola67/moonnats/jetstream" @js,
   "LilaLola67/moonnats/kv",
   "LilaLola67/moonnats/objectstore" @objects,
-  "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",

@@ -1,17 +1,20 @@
 ///|
+#derive(Debug)
 pub suberror ProtocolError {
   Invalid(String)
-} derive(Debug)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct Message {
   subject : String
   sid : Int32
   reply_to : String?
   payload : Bytes
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum Event {
   Info(String)
   Msg(Message)
@@ -20,7 +23,7 @@ pub(all) enum Event {
   Pong
   Ok
   ServerError(String)
-} derive(Debug, Eq)
+}
 
 ///|
 pub struct Decoder {

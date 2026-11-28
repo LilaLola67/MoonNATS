@@ -4,10 +4,11 @@ package "LilaLola67/moonnats/micro"
 import {
   "LilaLola67/moonnats",
   "LilaLola67/moonnats/client",
+  "moonbitlang/core/json",
 }
 
 // Values
-pub async fn[X] with_service(@client.Client, String, String, Array[Endpoint], async (Service) -> X, metadata? : Json) -> X
+pub async fn[X] with_service(@client.Client, String, String, Array[Endpoint], async (Service) -> X, metadata? : @json.Json) -> X
 
 // Errors
 
@@ -31,7 +32,7 @@ pub struct Service {
   version : String
   // private fields
 }
-pub fn Service::info(Self, operation? : String) -> Json
+pub fn Service::info(Self, operation? : String) -> @json.Json
 pub fn Service::stop(Self) -> Unit
 
 // Type aliases

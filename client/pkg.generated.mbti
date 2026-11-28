@@ -10,6 +10,7 @@ import {
 pub async fn[X] with_client(Options, async (Client) -> X) -> X
 
 // Errors
+#derive(@debug.Debug)
 pub(all) suberror ClientError {
   ConnectionClosed
   Disconnected
@@ -20,14 +21,15 @@ pub(all) suberror ClientError {
   Server(String)
   RetryExhausted
   PublishUncertain
-} derive(@debug.Debug)
+}
 pub fn ClientError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
+#derive(@debug.Debug)
 pub(all) enum BufferRejectReason {
   PayloadTooLarge(Int32, Int32)
   HeadersUnsupported
-} derive(@debug.Debug)
+}
 pub fn BufferRejectReason::to_repr(Self) -> @debug.Repr
 
 pub struct Client {
@@ -47,6 +49,7 @@ pub async fn Client::subscribe(Self, String, queue? : String, max_messages? : In
 pub async fn Client::unsubscribe(Self, Subscription) -> Unit
 pub async fn Client::wait_connected(Self, timeout_ms? : Int32) -> Unit
 
+#derive(@debug.Debug)
 pub(all) enum ClientEvent {
   LameDuck
   SubscriptionSlow(String)
@@ -54,7 +57,7 @@ pub(all) enum ClientEvent {
   BufferDiscarded(Int32)
   PermissionViolation(PermissionDenial)
   BufferedPublishRejected(String, BufferRejectReason)
-} derive(@debug.Debug)
+}
 pub fn ClientEvent::to_repr(Self) -> @debug.Repr
 
 pub(all) struct Options {
@@ -78,20 +81,22 @@ pub(all) struct Options {
 }
 pub fn Options::new(servers? : Array[String], connect? : @moonnats.ConnectOptions, timeout_ms? : Int32, reconnect_attempts? : Int32, reconnect_delay_ms? : Int32, heartbeat_ms? : Int32, max_pending_bytes? : Int32, subscription_capacity? : Int32, trust? : Trust, on_state? : (State) -> Unit, signer? : (String) -> @moonnats.ConnectOptions raise, credentials? : async (String?) -> @moonnats.ConnectOptions, tls_first? : Bool, require_tls? : Bool, reconnect_jitter_ms? : Int32, reconnect_buffer_bytes? : Int32, on_event? : (ClientEvent) -> Unit) -> Self
 
+#derive(@debug.Debug)
 pub(all) struct PermissionDenial {
   operation : PermissionOperation
   subject : String?
   queue : String?
   sid : Int32?
   message : String
-} derive(@debug.Debug)
+}
 pub fn PermissionDenial::to_repr(Self) -> @debug.Repr
 
+#derive(@debug.Debug)
 pub(all) enum PermissionOperation {
   Publish
   Subscribe
   PublishReply
-} derive(@debug.Debug)
+}
 pub fn PermissionOperation::to_repr(Self) -> @debug.Repr
 
 pub(all) struct Received {
@@ -101,13 +106,14 @@ pub(all) struct Received {
   headers : @moonnats.Headers
 }
 
+#derive(Eq, @debug.Debug)
 pub(all) enum State {
   Connecting
   Connected
   Reconnecting
   Draining
   Closed
-} derive(Eq, @debug.Debug)
+}
 pub fn State::equal(Self, Self) -> Bool
 pub fn State::not_equal(Self, Self) -> Bool
 pub fn State::to_repr(Self) -> @debug.Repr

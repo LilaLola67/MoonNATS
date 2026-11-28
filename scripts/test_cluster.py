@@ -96,7 +96,19 @@ async def wait_routes(nodes):
                 if all(names - {node.name} <= {route["remote_name"] for route in report["routes"]}
                        for node, report in zip(nodes, routes)):
                     status = await asyncio.to_thread(nodes[0].monitor, "jsz")
-                    if status.get("meta_cluster", {}).get("leader") in names:
+                    meta = status.get("meta_cluster", {})
+                    leader = meta.get("leader")
+                    if leader not in names:
+                        await asyncio.sleep(0.1)
+                        continue
+                    leader_node = next(node for node in nodes if node.name == leader)
+                    status = await asyncio.to_thread(leader_node.monitor, "jsz")
+                    meta = status.get("meta_cluster", {})
+                    if meta.get("leader") != leader:
+                        continue
+                    current = {replica["name"] for replica in meta.get("replicas", [])
+                               if replica.get("current") and not replica.get("offline")}
+                    if leader in names and names - {leader} <= current:
                         return
             except (OSError, KeyError):
                 pass
@@ -250,19 +262,33 @@ async def exercise(nodes, core_count, job_count):
     await verify_worker_crash(nodes)
 
 
+async def wait_for_placement(create):
+    # The metadata log can be current before the placement heartbeat marks a
+    # restarted server online. Retry only that explicit, pre-creation rejection.
+    async with asyncio.timeout(30):
+        while True:
+            try:
+                return await create()
+            except nats.js.errors.BadRequestError as error:
+                if error.err_code != 10005:
+                    raise
+                await asyncio.sleep(0.2)
+
+
 async def verify_worker_crash(nodes):
     stream = "MN_WORKER_CRASH"
     subject = "moon.worker.crash"
     nc = await connect_oracle(nodes[0])
     try:
         js = nc.jetstream(timeout=5)
-        await js.add_stream(name=stream, subjects=[subject], num_replicas=3)
+        await wait_for_placement(
+            lambda: js.add_stream(name=stream, subjects=[subject], num_replicas=3))
         await js.add_consumer(stream, ConsumerConfig(
             durable_name="worker", filter_subject=subject, ack_wait=1, num_replicas=3,
         ))
-        receipts = await js.create_key_value(KeyValueConfig(
+        receipts = await wait_for_placement(lambda: js.create_key_value(KeyValueConfig(
             bucket=stream, history=4, replicas=3,
-        ))
+        )))
         ack = await js.publish(subject, b"order-42")
         await run_client(nodes[0], nodes[1], {}, "--crash-worker", kill_worker=True)
         assert (await receipts.get("order-42")).value == b"shipped"

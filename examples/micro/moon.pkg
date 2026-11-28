@@ -2,7 +2,6 @@ import {
   "LilaLola67/moonnats/client",
   "LilaLola67/moonnats/micro" @svc,
   "moonbitlang/core/env",
-  "moonbitlang/core/async",
 }
 
 pkgtype(kind: "executable")

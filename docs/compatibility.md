@@ -2,7 +2,7 @@
 
 ## 实测环境
 
-- MoonBit 0.10.18+6c83a7f62，Windows 原生 C 后端。
+- MoonBit 1.0.0-rc1+3c0520448，Windows 原生 C 后端。
 - NATS Server 2.15.2，Node.js 24.15.0，官方 nats-py 2.16.0。
 - 真实浏览器中的标准 WebSocket 发布/接收/关闭流程。
 - Linux 兼容性由仓库 CI 的真实服务器集成任务验证；以对应提交的 Actions 结果为准。

@@ -3,6 +3,7 @@ package "LilaLola67/moonnats"
 
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -17,9 +18,10 @@ pub fn subscribe(String, Int32, queue? : String) -> Bytes raise ProtocolError
 pub fn unsubscribe(Int32, max_messages? : Int32) -> Bytes raise ProtocolError
 
 // Errors
+#derive(@debug.Debug)
 pub suberror ProtocolError {
   Invalid(String)
-} derive(@debug.Debug)
+}
 pub fn ProtocolError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
@@ -47,6 +49,7 @@ pub fn Decoder::feed_sized(Self, Bytes) -> Array[(Event, Int32)] raise ProtocolE
 pub fn Decoder::finish(Self) -> Unit raise ProtocolError
 pub fn Decoder::new(max_line? : Int32, max_payload? : Int32) -> Self raise ProtocolError
 
+#derive(Eq, @debug.Debug)
 pub(all) enum Event {
   Info(String)
   Msg(Message)
@@ -55,16 +58,17 @@ pub(all) enum Event {
   Pong
   Ok
   ServerError(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn Event::equal(Self, Self) -> Bool
 pub fn Event::not_equal(Self, Self) -> Bool
 pub fn Event::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct Headers {
   entries : Array[(String, String)]
   status : Int32?
   description : String
-} derive(Eq, @debug.Debug)
+}
 pub fn Headers::encode(Self) -> Bytes raise ProtocolError
 pub fn Headers::equal(Self, Self) -> Bool
 pub fn Headers::get(Self, String) -> String?
@@ -74,18 +78,19 @@ pub fn Headers::not_equal(Self, Self) -> Bool
 pub fn Headers::parse(Bytes) -> Self raise ProtocolError
 pub fn Headers::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct Message {
   subject : String
   sid : Int32
   reply_to : String?
   payload : Bytes
-} derive(Eq, @debug.Debug)
+}
 pub fn Message::equal(Self, Self) -> Bool
 pub fn Message::not_equal(Self, Self) -> Bool
 pub fn Message::to_repr(Self) -> @debug.Repr
 
 pub(all) struct ServerInfo {
-  raw : Json
+  raw : @json.Json
   max_payload : Int32
   headers : Bool
   tls_required : Bool

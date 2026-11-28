@@ -3,6 +3,7 @@ package "LilaLola67/moonnats/objectstore"
 
 import {
   "LilaLola67/moonnats/jetstream",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -29,8 +30,8 @@ pub async fn Bucket::list(Self) -> Array[ObjectInfo]
 pub async fn Bucket::put(Self, String, Bytes, chunk_size? : Int32) -> ObjectInfo
 pub async fn Bucket::put_stream(Self, String, async () -> Bytes?, chunk_size? : Int32, description? : String) -> ObjectInfo
 pub async fn Bucket::seal(Self) -> Unit
-pub async fn Bucket::status(Self) -> Json
-pub async fn Bucket::update_metadata(Self, String, String, metadata? : Json) -> ObjectInfo
+pub async fn Bucket::status(Self) -> @json.Json
+pub async fn Bucket::update_metadata(Self, String, String, metadata? : @json.Json) -> ObjectInfo
 pub async fn Bucket::watch(Self, updates_only? : Bool) -> Watch
 
 pub(all) struct ObjectInfo {
@@ -41,7 +42,7 @@ pub(all) struct ObjectInfo {
   chunks : Int32
   digest : String
   deleted : Bool
-  raw : Json
+  raw : @json.Json
 }
 
 pub struct Watch {

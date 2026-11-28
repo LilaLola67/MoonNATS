@@ -5,28 +5,30 @@ import {
   "LilaLola67/moonnats",
   "LilaLola67/moonnats/client",
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
 pub async fn acknowledge(@client.Client, @client.Received, kind? : String, delay_ms? : Int32, sync? : Bool, timeout_ms? : Int32) -> Unit
 
-pub fn check_response(Json) -> Json raise JetStreamError
+pub fn check_response(@json.Json) -> @json.Json raise JetStreamError
 
-pub fn decode_json(Bytes) -> Json raise
+pub fn decode_json(Bytes) -> @json.Json raise
 
-pub fn integer(Int64) -> Json
+pub fn integer(Int64) -> @json.Json
 
-pub fn integer_field(Json, String) -> Int64 raise
+pub fn integer_field(@json.Json, String) -> Int64 raise
 
 pub fn metadata(@client.Received) -> Metadata raise
 
-pub fn text_field(Json, String) -> String raise JetStreamError
+pub fn text_field(@json.Json, String) -> String raise JetStreamError
 
 pub fn validate_name(String) -> Unit raise JetStreamError
 
 pub async fn[X] with_publisher(JetStream, async (Publisher) -> X, max_pending? : Int32, max_bytes? : Int32) -> X
 
 // Errors
+#derive(@debug.Debug)
 pub(all) suberror JetStreamError {
   Api(Int32, Int32, String)
   Invalid(String)
@@ -35,7 +37,7 @@ pub(all) suberror JetStreamError {
   PublishDeadlineExceeded
   PublishOutcomeUnknown(String, String)
   WorkerDrainTimedOut
-} derive(@debug.Debug)
+}
 pub fn JetStreamError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
@@ -44,7 +46,7 @@ pub(all) struct AccountUsage {
   storage : Int64
   streams : Int64
   consumers : Int64
-  limits : Json
+  limits : @json.Json
 }
 
 pub(all) enum AckMode {
@@ -67,8 +69,8 @@ pub async fn Consumer::consume(Self, WorkControl, async (@client.Received) -> Un
 pub async fn Consumer::consume_reliably(Self, WorkControl, async (@client.Received, Metadata) -> WorkOutcome, concurrency? : Int32, prefetch? : Int32, prefetch_bytes? : Int32, poll_ms? : Int32, recovery_timeout_ms? : Int32, progress_ms? : Int32, ack_timeout_ms? : Int32, drain_timeout_ms? : Int32, on_uncertain? : (UncertainDisposition) -> Unit) -> Unit
 pub async fn Consumer::delete(Self) -> Unit
 pub async fn Consumer::fetch(Self, batch? : Int32, expires_ms? : Int32, max_bytes? : Int32) -> Array[@client.Received]
-pub async fn Consumer::info(Self) -> Json
-pub async fn Consumer::update(Self, Json) -> Unit
+pub async fn Consumer::info(Self) -> @json.Json
+pub async fn Consumer::update(Self, @json.Json) -> Unit
 
 pub(all) struct ConsumerConfig {
   filter : String
@@ -79,36 +81,36 @@ pub(all) struct ConsumerConfig {
   start_sequence : Int64?
 }
 pub fn ConsumerConfig::new(filter? : String, ack_policy? : AckPolicy, ack_wait_ms? : Int32, max_deliver? : Int32, max_ack_pending? : Int32, start_sequence? : Int64) -> Self
-pub fn ConsumerConfig::to_json(Self) -> Json raise
+pub fn ConsumerConfig::to_json(Self) -> @json.Json raise
 
 pub struct JetStream {
   client : @client.Client
   prefix : String
 }
-pub async fn JetStream::account_info(Self) -> Json
+pub async fn JetStream::account_info(Self) -> @json.Json
 pub async fn JetStream::account_usage(Self) -> AccountUsage
 pub async fn JetStream::add_consumer(Self, String, String, ConsumerConfig) -> Consumer
-pub async fn JetStream::add_stream(Self, String, StreamConfig) -> Json
-pub async fn JetStream::all_consumers(Self, String) -> Array[Json]
-pub async fn JetStream::all_streams(Self) -> Array[Json]
-pub async fn JetStream::api(Self, String, data? : Json) -> Json
+pub async fn JetStream::add_stream(Self, String, StreamConfig) -> @json.Json
+pub async fn JetStream::all_consumers(Self, String) -> Array[@json.Json]
+pub async fn JetStream::all_streams(Self) -> Array[@json.Json]
+pub async fn JetStream::api(Self, String, data? : @json.Json) -> @json.Json
 pub fn JetStream::consumer(Self, String, String) -> Consumer raise JetStreamError
-pub async fn JetStream::consumers(Self, String, offset? : Int32) -> Json
+pub async fn JetStream::consumers(Self, String, offset? : Int32) -> @json.Json
 pub async fn JetStream::create_consumer(Self, String, String, filter? : String, ack_wait_ms? : Int32, max_deliver? : Int32) -> Consumer
-pub async fn JetStream::create_consumer_config(Self, String, String, Json) -> Consumer
-pub async fn JetStream::create_stream(Self, String, Array[String], storage? : String, history? : Int32) -> Json
-pub async fn JetStream::create_stream_config(Self, String, Json) -> Json
+pub async fn JetStream::create_consumer_config(Self, String, String, @json.Json) -> Consumer
+pub async fn JetStream::create_stream(Self, String, Array[String], storage? : String, history? : Int32) -> @json.Json
+pub async fn JetStream::create_stream_config(Self, String, @json.Json) -> @json.Json
 pub async fn JetStream::delete_stream(Self, String) -> Unit
-pub async fn JetStream::get_message(Self, String, String, sequence? : Int64) -> Json
+pub async fn JetStream::get_message(Self, String, String, sequence? : Int64) -> @json.Json
 pub fn JetStream::new(@client.Client, domain? : String) -> Self raise JetStreamError
 pub async fn JetStream::ordered_consumer(Self, String, filter? : String, start_sequence? : Int64) -> OrderedReader
 pub async fn JetStream::publish(Self, String, Bytes, message_id? : String, expected_stream? : String, expected_last_sequence? : Int64, expected_last_subject_sequence? : Int64, headers? : @moonnats.Headers, timeout_ms? : Int32) -> PubAck
 pub async fn JetStream::publish_reliably(Self, String, Bytes, message_id~ : String, expected_stream~ : String, timeout_ms? : Int32, attempt_timeout_ms? : Int32, retry_delay_ms? : Int32) -> PubAck
 pub async fn JetStream::purge_stream(Self, String, filter? : String) -> Unit
 pub async fn JetStream::push_consumer(Self, String, String, filter? : String, heartbeat_ms? : Int32, ack_policy? : AckPolicy, deliver_policy? : String) -> PushReader
-pub async fn JetStream::stream_info(Self, String) -> Json
-pub async fn JetStream::streams(Self, offset? : Int32) -> Json
-pub async fn JetStream::update_stream(Self, String, Json) -> Json
+pub async fn JetStream::stream_info(Self, String) -> @json.Json
+pub async fn JetStream::streams(Self, offset? : Int32) -> @json.Json
+pub async fn JetStream::update_stream(Self, String, @json.Json) -> @json.Json
 
 pub(all) struct Metadata {
   stream : String
@@ -175,7 +177,7 @@ pub(all) struct StreamConfig {
   max_age_ms : Int64
 }
 pub fn StreamConfig::new(Array[String], storage? : Storage, retention? : Retention, replicas? : Int32, max_messages? : Int64, max_bytes? : Int64, max_age_ms? : Int64) -> Self
-pub fn StreamConfig::to_json(Self) -> Json raise
+pub fn StreamConfig::to_json(Self) -> @json.Json raise
 
 pub(all) struct UncertainDisposition {
   message : Metadata

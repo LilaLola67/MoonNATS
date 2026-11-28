@@ -1,18 +1,20 @@
 ///|
+#derive(Debug)
 pub(all) enum PermissionOperation {
   Publish
   Subscribe
   PublishReply
-} derive(Debug)
+}
 
 ///|
+#derive(Debug)
 pub(all) struct PermissionDenial {
   operation : PermissionOperation
   subject : String?
   queue : String?
   sid : Int32?
   message : String
-} derive(Debug)
+}
 
 ///|
 fn quoted_argument(input : String) -> (String, String)? {

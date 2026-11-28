@@ -9,9 +9,10 @@ import {
 // Values
 
 // Errors
+#derive(@debug.Debug)
 pub suberror AuthError {
   InvalidSeed
-} derive(@debug.Debug)
+}
 pub fn AuthError::to_repr(Self) -> @debug.Repr
 
 // Types and methods

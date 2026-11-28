@@ -1,7 +1,8 @@
 ///|
+#derive(Debug)
 pub suberror AuthError {
   InvalidSeed
-} derive(Debug)
+}
 
 ///|
 pub extend AuthError with @debug.Debug::{to_repr}

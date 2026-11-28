@@ -1,4 +1,5 @@
 ///|
+#derive(Debug)
 pub(all) suberror ClientError {
   ConnectionClosed
   Disconnected
@@ -9,19 +10,20 @@ pub(all) suberror ClientError {
   Server(String)
   RetryExhausted
   PublishUncertain
-} derive(Debug)
+}
 
 ///|
 pub extend ClientError with @debug.Debug::{to_repr}
 
 ///|
+#derive(Eq, Debug)
 pub(all) enum State {
   Connecting
   Connected
   Reconnecting
   Draining
   Closed
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend State with Eq::{equal, not_equal}
@@ -908,6 +910,7 @@ pub fn Subscription::received_count(self : Subscription) -> Int64 {
 }
 
 ///|
+#derive(Debug)
 pub(all) enum ClientEvent {
   LameDuck
   SubscriptionSlow(String)
@@ -915,7 +918,7 @@ pub(all) enum ClientEvent {
   BufferDiscarded(Int32)
   PermissionViolation(PermissionDenial)
   BufferedPublishRejected(String, BufferRejectReason)
-} derive(Debug)
+}
 
 ///|
 pub extend ClientEvent with @debug.Debug::{to_repr}

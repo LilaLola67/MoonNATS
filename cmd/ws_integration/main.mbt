@@ -1,8 +1,9 @@
 ///|
+#derive(ToJson, @json.FromJson)
 struct Payload {
   id : Int32
   label : String
-} derive(ToJson, @json.FromJson)
+}
 
 ///|
 async fn main {

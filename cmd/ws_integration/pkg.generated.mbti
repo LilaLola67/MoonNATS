@@ -10,7 +10,8 @@ import {
 // Errors
 
 // Types and methods
-type Payload derive(ToJson, @json.FromJson)
+#derive(@json.FromJson, @json.ToJson)
+type Payload
 
 // Type aliases
 
