@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.7
+
+- Serialize OrderedReader close with active reads and recovery. Reject reads after closure, wait for in-flight resets, and allow failed Consumer cleanup to be retried.
+- Clean up an Ordered Consumer when creation fails or is cancelled.
+- Add real-server native/JS regressions for pending and queued reads, concurrent close, 404 recovery, delayed CREATE replies, failed DELETE retries, cancellation and reconnect.
+
 ## 0.3.6
 
 - Migrate all supported targets to MoonBit 1.0.0-rc1+3c0520448 and pin the compiler and core version in CI.

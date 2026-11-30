@@ -35,7 +35,7 @@ pub fn connect_command(
     "tls_required": false,
     "name": Json(options.name),
     "lang": "moonbit",
-    "version": "0.3.6",
+    "version": "0.3.7",
     "protocol": 1,
     "headers": Json(headers),
     "no_responders": Json(headers),

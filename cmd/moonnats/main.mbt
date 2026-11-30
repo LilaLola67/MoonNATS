@@ -1,6 +1,6 @@
 ///|
 let usage : String =
-  #|MoonNATS 0.3.6
+  #|MoonNATS 0.3.7
   #|Usage: moonnats COMMAND [ARGS]
   #|  info | stats | metrics | account-info
   #|  pub SUBJECT TEXT | request SUBJECT TEXT | sub SUBJECT [COUNT]

@@ -51,6 +51,7 @@ websocket { listen: "127.0.0.1:18080", no_tls: true }
 - 受管消费的确认式 ACK 用于确认服务端收到 ACK。回执丢失仍可能意味着 ACK 已生效。未确认的任务可能重投，业务副作用应具有幂等性。
 - Publisher 的 max_pending 为 1—4096，max_bytes 限制在途载荷总字节；达到条数上限等待，超过字节预算报错。flush 与退出作用域均会报告发布失败。取消时可能已有部分消息送达。
 - Ordered Reader 是单路顺序读取，检测 Consumer 序号间隙、删除与重连后，从最后交给调用方的 Stream 序号恢复。Stream 中已过期或删除的消息无法恢复；不提供业务处理恰好一次保证。
+- Ordered Reader 的 close 会先标记关闭，等待已开始的读取或重建退出，再删除最终 Consumer。关闭后的 next 返回错误。若删除因网络或服务器错误失败，可再次调用 close 重试；已删除的 Consumer 按清理成功处理。
 - ConfigCache 构建成功与 Snapshot 事件标记初始视图就绪；next 必须持续调用来应用变化。重连期间 ready 为 false/get 返回 None；恢复后发送全新 Snapshot。快照重建限时 10 秒，默认最多 10000 个键，序号缺口也触发重建。视图不是跨键事务快照，也不会自动运行后台更新任务。Bucket TTL 根据 Stream 配置和服务器写入时间计算，部署时需保持时钟同步。外部设置的单消息 TTL 可通过服务器到期标记反映到缓存。禁用标记时，本地到期过滤在读取时生效，不会凭空产生 Watch 事件。
 - 断线缓存默认 0（禁用）。仅缓冲未尝试发送、且不含回复主题的发布；请求与结果不确定的写入不重放。连接恢复后按顺序检查载荷上限（含 Headers）和 Headers 能力，跳过的消息通过 `BufferedPublishRejected` 逐条报告，兼容消息保持发送顺序。部分写失败通过 WriteUncertain 事件报告；关闭丢弃缓存通过 BufferDiscarded 报告。返回成功仅表示进入内存缓存，进程退出会丢失。
 - 微服务 Endpoint 在每个实例内顺序处理；同一队列组的多个实例可扩展并行处理。PING/INFO/STATS 遵循 io.nats.micro.v1；stop 等待在途处理。版本当前接受三段数字形式。

@@ -96,8 +96,11 @@ async fn JetStream::ordered_at(
   stream : String,
   filter : String,
   sequence : Int64,
+  name? : String,
 ) -> Consumer {
-  let name = "MN_" + self.client.new_inbox().replace_all(old=".", new="_")
+  let name = name.unwrap_or_else(() => {
+    "MN_" + self.client.new_inbox().replace_all(old=".", new="_")
+  })
   let config = ConsumerConfig::new(
     filter~,
     ack_policy=NoAck,
@@ -105,6 +108,11 @@ async fn JetStream::ordered_at(
   ).to_json()
   guard config is Object(m) else { raise Invalid("ordered config") }
   m["inactive_threshold"] = integer(300000000000L)
+  errdefer @async.protect_from_cancel(() => {
+    self.consumer(stream, name).delete() catch {
+      _ => ()
+    }
+  })
   self.create_consumer_config(stream, name, Json::object(m))
 }
 
@@ -131,13 +139,20 @@ pub async fn JetStream::ordered_consumer(
 
 ///|
 async fn OrderedReader::reset(self : OrderedReader) -> Unit {
+  guard !self.closed else { raise Invalid("ordered reader closed") }
   self.consumer.delete() catch {
-    _ => ()
+    Api(404, _, _) => ()
+    error => raise error
   }
+  guard !self.closed else { raise Invalid("ordered reader closed") }
+  let name = "MN_" + self.js.client.new_inbox().replace_all(old=".", new="_")
+  // Keep the candidate handle even if CREATE has an unknown network outcome.
+  self.consumer = { js: self.js, stream: self.stream, name, }
   self.consumer = self.js.ordered_at(
     self.stream,
     self.filter,
     self.last_stream + 1L,
+    name~,
   )
   self.delivered = 0L
   self.generation = self.js.client.statistics().reconnects
@@ -156,21 +171,33 @@ pub async fn OrderedReader::next(
   @async.with_timeout(timeout_ms, () => {
     self.lock.acquire()
     defer self.lock.release()
+    let mut reset_needed = false
     while true {
-      if self.generation != self.js.client.statistics().reconnects {
-        self.reset()
-      }
-      let batch = self.consumer.fetch(expires_ms=250) catch {
+      guard !self.closed else { raise Invalid("ordered reader closed") }
+      let batch = try {
+        if reset_needed ||
+          self.generation != self.js.client.statistics().reconnects {
+          self.reset()
+          reset_needed = false
+        }
+        guard !self.closed else { raise Invalid("ordered reader closed") }
+        self.consumer.fetch(expires_ms=250)
+      } catch {
         @client.Disconnected
+        | @client.NoResponders
         | Api(404, _, _)
+        | Api(503, _, _)
         | Status(404, _)
         | Status(409, _)
         | Status(503, _) => {
-          self.reset()
+          reset_needed = true
+          guard !self.closed else { raise Invalid("ordered reader closed") }
+          @async.sleep(10)
           continue
         }
         e => raise e
       }
+      guard !self.closed else { raise Invalid("ordered reader closed") }
       if batch.is_empty() {
         continue
       }
@@ -178,7 +205,7 @@ pub async fn OrderedReader::next(
       let meta = metadata(msg)
       if meta.consumer_sequence != self.delivered + 1L ||
         meta.stream_sequence <= self.last_stream {
-        self.reset()
+        reset_needed = true
         continue
       }
       self.delivered = meta.consumer_sequence
@@ -196,8 +223,15 @@ pub fn OrderedReader::sequence(self : OrderedReader) -> Int64 {
 
 ///|
 pub async fn OrderedReader::close(self : OrderedReader) -> Unit {
-  if !self.closed {
-    self.closed = true
-    self.consumer.delete()
-  }
+  self.closed = true
+  // Join the active read or reset before deleting its final Consumer.
+  // Retrying close must retry cleanup if the previous delete failed.
+  @async.protect_from_cancel(() => {
+    self.lock.acquire()
+    defer self.lock.release()
+    self.consumer.delete() catch {
+      Api(404, _, _) => ()
+      error => raise error
+    }
+  })
 }

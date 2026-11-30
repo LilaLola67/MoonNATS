@@ -36,6 +36,11 @@ async fn main {
         filter="$KV.MN_RECOVERY.>",
       )
       ignore(ordered.next())
+      let closing_ordered = js.ordered_consumer(
+        "KV_MN_RECOVERY",
+        filter="$KV.MN_RECOVERY.>",
+      )
+      ignore(closing_ordered.next())
       js.delete_stream("MN_WORKER_RECOVERY") catch {
         _ => ()
       }
@@ -64,6 +69,17 @@ async fn main {
       let mut started = false
       let mut redelivered = false
       @async.with_task_group(group => {
+        let pending_ordered = group.spawn(() => {
+          assert_true(
+            try {
+              ignore(closing_ordered.next(timeout_ms=15000))
+              false
+            } catch {
+              @js.Invalid(_) => true
+              error => raise error
+            },
+          )
+        })
         group.spawn_bg(() => {
           worker.consume(control, concurrency=2, recovery_timeout_ms=7000, msg => {
             if msg.payload == b"retry after restart" &&
@@ -126,6 +142,8 @@ async fn main {
           }
         })
         c.flush()
+        closing_ordered.close()
+        pending_ordered.wait()
         assert_eq(sub.next().payload, b"buffered")
         assert_eq(c.statistics().buffered_bytes, 0)
         assert_true(credential_calls >= 2)
@@ -138,7 +156,12 @@ async fn main {
         stage = "ordered replay"
         assert_eq(ordered.next().payload, b"new")
         ordered.close()
+        closing_ordered.close()
         cache.close()
+        assert_eq(
+          @js.integer_field(js.consumers("KV_MN_RECOVERY"), "total"),
+          0L,
+        )
         bucket.destroy()
         stage = "TTL resnapshot"
         assert_true(

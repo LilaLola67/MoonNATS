@@ -70,6 +70,7 @@ async fn main {
       }
       assert_eq(reader.sequence(), 12L)
       reader.close()
+      ordered_lifecycle(js)
       let push = js.push_consumer(
         "MN_EXT",
         "push",
@@ -387,6 +388,10 @@ async fn main {
     }
     @js.Status(code, description) => {
       println("STATUS: " + code.to_string() + " " + description)
+      raise @js.Invalid(description)
+    }
+    @js.Invalid(description) => {
+      println("Invalid: " + description)
       raise @js.Invalid(description)
     }
     e => raise e
