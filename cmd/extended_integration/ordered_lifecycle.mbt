@@ -131,11 +131,15 @@ async fn ordered_reset_close(
   let mut blocked = false
   let mut release = false
   let mut delete_failed = false
+  let mut deletes = 0
   @async.with_task_group(group => {
     group.spawn_bg(no_wait=true, () => {
       while true {
         let request = proxy.next()
         let suffix = request.subject["$JS.ORDERED_CLOSE.API.".length():].to_owned()
+        if suffix.has_prefix("CONSUMER.DELETE.") {
+          deletes += 1
+        }
         if suffix.has_prefix("CONSUMER.MSG.NEXT.") {
           c.publish(
             "$JS.API." + suffix,
@@ -211,6 +215,9 @@ async fn ordered_reset_close(
     pending.wait()
     assert_eq(@js.integer_field(js.consumers(stream), "total"), 1L)
     reader.close()
+    let completed_deletes = deletes
+    reader.close()
+    assert_eq(deletes, completed_deletes)
     assert_eq(creates, 2)
     assert_eq(@js.integer_field(js.consumers(stream), "total"), 0L)
   })

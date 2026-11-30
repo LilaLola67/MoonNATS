@@ -87,6 +87,7 @@ pub struct OrderedReader {
   priv mut delivered : Int64
   priv mut generation : Int64
   priv mut closed : Bool
+  priv mut cleaned : Bool
   priv lock : @async.Mutex
 }
 
@@ -133,6 +134,7 @@ pub async fn JetStream::ordered_consumer(
     delivered: 0L,
     generation: self.client.statistics().reconnects,
     closed: false,
+    cleaned: false,
     lock: @async.Mutex(),
   }
 }
@@ -229,9 +231,12 @@ pub async fn OrderedReader::close(self : OrderedReader) -> Unit {
   @async.protect_from_cancel(() => {
     self.lock.acquire()
     defer self.lock.release()
-    self.consumer.delete() catch {
-      Api(404, _, _) => ()
-      error => raise error
+    if !self.cleaned {
+      self.consumer.delete() catch {
+        Api(404, _, _) => ()
+        error => raise error
+      }
+      self.cleaned = true
     }
   })
 }
