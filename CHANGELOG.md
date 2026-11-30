@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.9
+
+- Serialize ConfigCache close with reads, snapshot loading and resynchronization. Reject recovery after closure and retain candidate Consumer handles across uncertain CREATE outcomes.
+- Keep successful cleanup idempotent and retry failed deletions on later close calls.
+- Add native/JS real-server cache lifecycle tests for concurrent/queued reads, 404 recovery, delayed CREATE and snapshot replies, cancelled recovery, failed cleanup and reconnect.
+
 ## 0.3.8
 
 - Retain complete upstream license, copyright and NOTICE texts in the source package and browser/CLI distributions.

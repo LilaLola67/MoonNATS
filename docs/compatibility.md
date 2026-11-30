@@ -57,3 +57,5 @@ websocket { listen: "127.0.0.1:18080", no_tls: true }
 - 微服务 Endpoint 在每个实例内顺序处理；同一队列组的多个实例可扩展并行处理。PING/INFO/STATS 遵循 io.nats.micro.v1；stop 等待在途处理。版本当前接受三段数字形式。
 - 对象链接解析最多 16 层，Bucket 链接通过 linked_bucket 打开；封存后服务器拒绝修改。同一对象的元数据更新与覆盖请由应用串行化，当前没有元数据 CAS。
 - 状态/事件回调应快速返回；指标不含凭据、服务器地址和主题标签。sent_messages 统计已接受的发布（包括缓存），并非持久化确认数；Publisher ack_metrics 单独统计成功 PubAck 次数及累计耗时。
+
+ConfigCache 的 close 会立即使缓存不可读，等待正在进行的读取和重同步退出后清理最终 Consumer。关闭后 next 返回错误，ready 为 false，get 返回 None，snapshot 返回错误。清理失败会报告错误，可在连接恢复后再次 close 重试；成功后的重复关闭不重复发送删除请求。

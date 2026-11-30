@@ -1,6 +1,6 @@
 name = "LilaLola67/moonnats"
 
-version = "0.3.8"
+version = "0.3.9"
 
 readme = "README.md"
 

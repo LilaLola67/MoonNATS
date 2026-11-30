@@ -71,6 +71,7 @@ async fn main {
       assert_eq(reader.sequence(), 12L)
       reader.close()
       ordered_lifecycle(js)
+      cache_lifecycle(js)
       let push = js.push_consumer(
         "MN_EXT",
         "push",

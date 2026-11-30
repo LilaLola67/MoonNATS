@@ -31,6 +31,8 @@ async fn main {
       ignore(bucket.put("config", b"saved"))
       let cache = bucket.config_cache()
       ignore(cache.next())
+      let closing_cache = bucket.config_cache()
+      ignore(closing_cache.next())
       let ordered = js.ordered_consumer(
         "KV_MN_RECOVERY",
         filter="$KV.MN_RECOVERY.>",
@@ -69,6 +71,14 @@ async fn main {
       let mut started = false
       let mut redelivered = false
       @async.with_task_group(group => {
+        let pending_cache = group.spawn(() => {
+          try {
+            ignore(closing_cache.next(timeout_ms=15000))
+            false
+          } catch {
+            _ => true
+          }
+        })
         let pending_ordered = group.spawn(() => {
           assert_true(
             try {
@@ -125,6 +135,9 @@ async fn main {
           }
         })
         assert_true(!cache.ready())
+        let cache_cleanup = group.spawn(allow_failure=true, () => {
+          closing_cache.close()
+        })
         c.publish("recovery", b"buffered")
         assert_true(c.statistics().buffered_bytes > 0)
         assert_true(
@@ -142,6 +155,18 @@ async fn main {
           }
         })
         c.flush()
+        cache_cleanup.wait() catch {
+          @client.Disconnected
+          | @client.PublishUncertain
+          | @client.NoResponders
+          | @async.TimeoutError
+          | @js.Api(503, _, _) => ()
+          error => raise error
+        }
+        closing_cache.close()
+        assert_true(pending_cache.wait())
+        assert_true(!closing_cache.ready())
+        assert_true(closing_cache.get("config") is None)
         closing_ordered.close()
         pending_ordered.wait()
         assert_eq(sub.next().payload, b"buffered")

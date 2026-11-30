@@ -17,6 +17,7 @@ pub struct ConfigCache {
   priv mut ready_ : Bool
   priv mut initial : Bool
   priv mut closed : Bool
+  priv mut cleaned : Bool
   priv lock : @async.Mutex
 }
 
@@ -24,9 +25,17 @@ pub struct ConfigCache {
 async fn Bucket::snapshot_consumer(
   self : Bucket,
   pattern : String,
+  name? : String,
 ) -> @js.Consumer {
   key_valid(pattern, true)
-  let name = "MN_" + self.js.client.new_inbox().replace_all(old=".", new="_")
+  let name = name.unwrap_or_else(() => {
+    "MN_" + self.js.client.new_inbox().replace_all(old=".", new="_")
+  })
+  errdefer @async.protect_from_cancel(() => {
+    self.js.consumer("KV_" + self.name, name).delete() catch {
+      _ => ()
+    }
+  })
   self.js.create_consumer_config("KV_" + self.name, name, {
     "ack_policy": "none",
     "deliver_policy": "last_per_subject",
@@ -57,6 +66,7 @@ pub async fn Bucket::config_cache(
     ready_: false,
     initial: true,
     closed: false,
+    cleaned: false,
     lock: @async.Mutex(),
   }
   errdefer @async.protect_from_cancel(() => cache.close() catch { _ => () })
@@ -125,21 +135,25 @@ fn apply(
 
 ///|
 async fn ConfigCache::load_snapshot(self : ConfigCache) -> Unit {
+  guard !self.closed else { raise @js.Invalid("cache closed") }
   self.ready_ = false
   let generation = self.bucket.js.client.statistics().reconnects
   let staged : Map[String, CachedEntry] = Map([])
   self.delivered = 0L
   @async.with_timeout(10000, () => {
     let stream = self.bucket.js.stream_info("KV_" + self.bucket.name)
+    guard !self.closed else { raise @js.Invalid("cache closed") }
     guard stream is { "config": config, .. } else {
       raise @js.Invalid("KV stream config")
     }
     self.max_age_ns = @js.integer_field(config, "max_age")
     guard self.max_age_ns >= 0L else { raise @js.Invalid("KV stream max_age") }
     let status = self.consumer.info()
+    guard !self.closed else { raise @js.Invalid("cache closed") }
     let mut pending = @js.integer_field(status, "num_pending")
     while pending > 0L {
       let batch = self.consumer.fetch(batch=64, expires_ms=250)
+      guard !self.closed else { raise @js.Invalid("cache closed") }
       if batch.is_empty() {
         // Entries may have expired since the pending count was sampled.
         guard @js.integer_field(self.consumer.info(), "num_pending") == 0L else {
@@ -167,6 +181,7 @@ async fn ConfigCache::load_snapshot(self : ConfigCache) -> Unit {
       }
     }
   })
+  guard !self.closed else { raise @js.Invalid("cache closed") }
   guard generation == self.bucket.js.client.statistics().reconnects else {
     raise @client.Disconnected
   }
@@ -217,11 +232,17 @@ pub fn ConfigCache::snapshot(self : ConfigCache) -> Array[Entry] raise {
 
 ///|
 async fn ConfigCache::resync(self : ConfigCache) -> Unit {
+  guard !self.closed else { raise @js.Invalid("cache closed") }
   self.ready_ = false
   self.consumer.delete() catch {
-    _ => ()
+    @js.Api(404, _, _) => ()
+    error => raise error
   }
-  self.consumer = self.bucket.snapshot_consumer(self.pattern)
+  guard !self.closed else { raise @js.Invalid("cache closed") }
+  let name = "MN_" +
+    self.bucket.js.client.new_inbox().replace_all(old=".", new="_")
+  self.consumer = self.bucket.js.consumer("KV_" + self.bucket.name, name)
+  self.consumer = self.bucket.snapshot_consumer(self.pattern, name~)
   self.load_snapshot()
 }
 
@@ -237,6 +258,7 @@ pub async fn ConfigCache::next(
   @async.with_timeout(timeout_ms, () => {
     self.lock.acquire()
     defer self.lock.release()
+    guard !self.closed else { raise @js.Invalid("cache closed") }
     if !self.ready() {
       self.resync()
       self.initial = true
@@ -246,6 +268,7 @@ pub async fn ConfigCache::next(
       return Snapshot(self.snapshot())
     }
     while true {
+      guard !self.closed else { raise @js.Invalid("cache closed") }
       let batch = self.consumer.fetch(expires_ms=250) catch {
         @client.Disconnected
         | @js.Api(404, _, _)
@@ -260,6 +283,7 @@ pub async fn ConfigCache::next(
           raise e
         }
       }
+      guard !self.closed else { raise @js.Invalid("cache closed") }
       if self.generation != self.bucket.js.client.statistics().reconnects {
         self.resync()
         return Snapshot(self.snapshot())
@@ -294,9 +318,17 @@ pub async fn ConfigCache::next(
 
 ///|
 pub async fn ConfigCache::close(self : ConfigCache) -> Unit {
-  if !self.closed {
-    self.closed = true
-    self.ready_ = false
-    self.consumer.delete()
-  }
+  self.closed = true
+  self.ready_ = false
+  @async.protect_from_cancel(() => {
+    self.lock.acquire()
+    defer self.lock.release()
+    if !self.cleaned {
+      self.consumer.delete() catch {
+        @js.Api(404, _, _) => ()
+        error => raise error
+      }
+      self.cleaned = true
+    }
+  })
 }
