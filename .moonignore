@@ -17,3 +17,5 @@ submissions/
 
 *.creds
 *.jwt
+__pycache__/
+*.pyc
