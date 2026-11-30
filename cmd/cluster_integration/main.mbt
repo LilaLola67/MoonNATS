@@ -123,10 +123,28 @@ async fn job_load(
   let delivered = [0, 0]
   let seen = FixedArray::make(total, false)
   let mut done = 0
+  let mut redeliveries = 0
+  let mut expected_ack_floor = 0L
   let js = @js.JetStream::new(first)
   let start = @async.now()
-  @async.with_timeout(120000, () => {
+  deadline(phase, 120000, () => {
     @async.with_task_group(group => {
+      group.spawn_bg(no_wait=true, () => {
+        while true {
+          diagnostic("load-progress", {
+            "phase": Json(phase),
+            "unique_processed": Json(done),
+            "redeliveries": Json(redeliveries),
+            "completed": @js.integer(
+              controls[0].completed() + controls[1].completed(),
+            ),
+            "uncertain": @js.integer(
+              controls[0].uncertain() + controls[1].uncertain(),
+            ),
+          })
+          @async.sleep(1000)
+        }
+      })
       for i in 0..<2 {
         let connection = clients[i]
         let worker = @js.JetStream::new(connection).consumer(
@@ -141,19 +159,16 @@ async fn job_load(
             recovery_timeout_ms=20000,
             (msg, _) => {
               let id = payload_id(msg.payload)
-              guard id >= begin && id < begin + total && !seen[id - begin] else {
-                raise @js.Invalid(
-                  "duplicate or unexpected job: " + id.to_string(),
-                )
+              guard id >= begin && id < begin + total else {
+                raise @js.Invalid("unexpected job: " + id.to_string())
               }
               assert_eq(msg.payload, payload(id))
-              seen[id - begin] = true
-              delivered[i] += 1
-              done += 1
-              if done == total {
-                for control in controls {
-                  control.stop()
-                }
+              if seen[id - begin] {
+                redeliveries += 1
+              } else {
+                seen[id - begin] = true
+                delivered[i] += 1
+                done += 1
               }
               @js.Confirm
             },
@@ -181,20 +196,54 @@ async fn job_load(
           continue limit
         }
       })
+      guard js.stream_info(stream_name) is { "state": state, .. } else {
+        raise @js.Invalid("stream state")
+      }
+      expected_ack_floor = @js.integer_field(state, "last_seq")
+      while true {
+        let status = js.consumer(stream_name, durable).info()
+        guard status is { "ack_floor": floor, .. } else {
+          raise @js.Invalid("consumer ACK floor")
+        }
+        if done == total &&
+          @js.integer_field(status, "num_pending") == 0L &&
+          @js.integer_field(status, "num_ack_pending") == 0L &&
+          @js.integer_field(floor, "stream_seq") == expected_ack_floor {
+          for control in controls {
+            control.stop()
+          }
+          break
+        }
+        @async.sleep(25)
+      }
     })
   })
   assert_eq(done, total)
-  assert_eq(controls[0].completed() + controls[1].completed(), total.to_int64())
-  assert_eq(controls[0].uncertain() + controls[1].uncertain(), 0L)
+  assert_eq(
+    controls[0].completed() +
+    controls[1].completed() +
+    controls[0].uncertain() +
+    controls[1].uncertain(),
+    (total + redeliveries).to_int64(),
+  )
   assert_true(delivered[0] > 0 && delivered[1] > 0)
   let status = js.consumer(stream_name, durable).info()
   assert_eq(@js.integer_field(status, "num_pending"), 0L)
   assert_eq(@js.integer_field(status, "num_ack_pending"), 0L)
+  guard status is { "ack_floor": floor, .. } else {
+    raise @js.Invalid("ACK floor")
+  }
+  assert_eq(@js.integer_field(floor, "stream_seq"), expected_ack_floor)
   let report : Json = {
     "phase": Json(phase),
     "messages": Json(total),
     "payload_bytes": Json(payload_size),
     "worker_deliveries": Json(delivered),
+    "redeliveries": Json(redeliveries),
+    "uncertain_acks": @js.integer(
+      controls[0].uncertain() + controls[1].uncertain(),
+    ),
+    "ack_floor": @js.integer(expected_ack_floor),
     "elapsed_ms": @js.integer(@async.now() - start),
   }
   println(report.stringify())
@@ -217,9 +266,28 @@ async fn leader_loss(client : @client.Client) -> Unit {
   let mut retry_count = 0
   let seen = FixedArray::make(election_jobs, false)
   let mut received = 0
+  let mut published = 0
+  let start = @async.now()
   ignore(js.publish(jobs, b"in-flight", message_id="in-flight"))
-  @async.with_timeout(40000, () => {
+  deadline("leader-loss", 40000, () => {
     @async.with_task_group(group => {
+      group.spawn_bg(no_wait=true, () => {
+        while true {
+          diagnostic("recovery-progress", {
+            "elapsed_ms": @js.integer(@async.now() - start),
+            "published": Json(published),
+            "received": Json(received),
+            "redeliveries": @js.integer(delivery_count),
+            "fault_requested": Json(fault_requested),
+            "reconnects": @js.integer(client.statistics().reconnects),
+            "active": Json(control.active()),
+            "completed": @js.integer(control.completed()),
+            "uncertain": @js.integer(control.uncertain()),
+            "publish_retries": Json(retry_count),
+          })
+          @async.sleep(1000)
+        }
+      })
       group.spawn_bg(() => {
         for i in 0..<election_jobs {
           if i == 1 {
@@ -229,7 +297,7 @@ async fn leader_loss(client : @client.Client) -> Unit {
           }
           let id = "election-" + i.to_string()
           // Stream discovery can fail during election before any publish is attempted.
-          @async.with_timeout(18000, () => {
+          deadline("election-publish-" + i.to_string(), 18000, () => {
             while true {
               try
                 js.publish_reliably(
@@ -256,55 +324,75 @@ async fn leader_loss(client : @client.Client) -> Unit {
               }
             }
           })
+          published += 1
           if i == 0 {
             published_before_fault = true
           }
           @async.sleep(10)
         }
       })
-      worker.consume_reliably(
-        control,
-        concurrency=2,
-        recovery_timeout_ms=20000,
-        (msg, meta) => {
-          if msg.payload == b"in-flight" {
-            if first_sequence == 0L {
-              first_sequence = meta.stream_sequence
-              while !published_before_fault {
-                @async.sleep(1)
+      observe("leader-loss-worker", () => {
+        worker.consume_reliably(
+          control,
+          concurrency=2,
+          recovery_timeout_ms=20000,
+          (msg, meta) => {
+            if msg.payload == b"in-flight" {
+              if first_sequence == 0L {
+                first_sequence = meta.stream_sequence
+                while !published_before_fault {
+                  @async.sleep(1)
+                }
+                diagnostic("fault-requested", {
+                  "stream_sequence": @js.integer(first_sequence),
+                })
+                @stdio.stderr.text.write("STOP_STREAM_LEADER\n")
+                let injected = deadline("harness-fault-injected", 10000, () => {
+                  @stdio.stdin.read_until(b"\n", include_delimiter=false)
+                })
+                assert_eq(injected, Some(b"fault-injected"))
+                fault_requested = true
+                diagnostic("fault-confirmed", { "published": Json(published) })
+                while client.statistics().reconnects == 0L {
+                  @async.sleep(10)
+                }
+                diagnostic("client-reconnected", {
+                  "reconnects": @js.integer(client.statistics().reconnects),
+                })
+                return @js.RetryAfter(50)
               }
-              fault_requested = true
-              @stdio.stderr.text.write("STOP_STREAM_LEADER\n")
-              while client.statistics().reconnects == 0L {
-                @async.sleep(10)
+              assert_eq(meta.stream_sequence, first_sequence)
+              assert_true(meta.deliveries >= 2L)
+              delivery_count = meta.deliveries
+              diagnostic("in-flight-redelivered", {
+                "stream_sequence": @js.integer(meta.stream_sequence),
+                "deliveries": @js.integer(delivery_count),
+              })
+            } else {
+              assert_eq(msg.payload.length(), 1)
+              let id = msg.payload[0].to_int()
+              assert_true(id < election_jobs)
+              if !seen[id] {
+                seen[id] = true
+                received += 1
               }
-              return @js.RetryAfter(50)
             }
-            assert_eq(meta.stream_sequence, first_sequence)
-            assert_true(meta.deliveries >= 2L)
-            delivery_count = meta.deliveries
-          } else {
-            assert_eq(msg.payload.length(), 1)
-            let id = msg.payload[0].to_int()
-            assert_true(id < election_jobs)
-            if !seen[id] {
-              seen[id] = true
-              received += 1
+            if delivery_count > 0L && received == election_jobs {
+              control.stop()
             }
-          }
-          if delivery_count > 0L && received == election_jobs {
-            control.stop()
-          }
-          @js.Confirm
-        },
-      )
+            @js.Confirm
+          },
+        )
+      })
     })
   })
   assert_eq(received, election_jobs)
+  diagnostic("core-subscription-check-start", {})
   client.publish(sub.subject, b"restored")
   client.flush()
   assert_eq(sub.next().payload, b"restored")
   client.unsubscribe(sub)
+  diagnostic("core-subscription-check-done", {})
   let report : Json = {
     "phase": "stream-leader-failover",
     "deliveries": @js.integer(delivery_count),
@@ -317,9 +405,13 @@ async fn leader_loss(client : @client.Client) -> Unit {
 
 ///|
 async fn main {
+  let args = @env.args()
+  if args.contains("--deadline-probe") {
+    deadline("diagnostic-probe", 10, () => @async.sleep(100))
+    raise @js.Invalid("deadline probe unexpectedly completed")
+  }
   let primary = @env.get_env_var("MOONNATS_CLUSTER_PRIMARY").unwrap()
   let peer = @env.get_env_var("MOONNATS_CLUSTER_PEER").unwrap()
-  let args = @env.args()
   @client.with_client(options(primary), client => {
     let js = @js.JetStream::new(client)
     if args.contains("--crash-worker") || args.contains("--resume-worker") {
@@ -365,7 +457,7 @@ async fn main {
         job_load(client, other, 0, total, "replicated-load")
         leader_loss(client)
         // Client reconnect can complete before JetStream finishes electing leaders.
-        let permission = @async.with_timeout(35000, () => {
+        let permission = deadline("harness-resume", 35000, () => {
           @stdio.stdin.read_until(b"\n", include_delimiter=false)
         })
         assert_eq(permission, Some(b"resume"))

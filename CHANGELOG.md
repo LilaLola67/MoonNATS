@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Add bounded phase diagnostics for cluster failover, publication progress, client reconnects and server Consumer state. Retain failed test data and all repeated-round results.
+- Gate election-period publishing on confirmation that the leader process has actually stopped.
+- Reconcile load completion with the server ACK floor and zero pending counts. Exercise lost ACK confirmations without treating an uncertain reply as missing data.
+- Run three independent full-load fault rounds in CI, including delayed fault injection and one dropped ACK confirmation, and retain phase evidence on failures.
+
 ## 0.3.9
 
 - Serialize ConfigCache close with reads, snapshot loading and resynchronization. Reject recovery after closure and retain candidate Consumer handles across uncertain CREATE outcomes.
