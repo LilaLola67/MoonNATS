@@ -280,6 +280,10 @@ async fn leader_loss(client : @client.Client) -> Unit {
             "redeliveries": @js.integer(delivery_count),
             "fault_requested": Json(fault_requested),
             "reconnects": @js.integer(client.statistics().reconnects),
+            "received_frames": @js.integer(
+              client.statistics().received_messages,
+            ),
+            "subscriptions": Json(client.statistics().subscriptions),
             "active": Json(control.active()),
             "completed": @js.integer(control.completed()),
             "uncertain": @js.integer(control.uncertain()),

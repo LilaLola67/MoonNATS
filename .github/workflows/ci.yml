@@ -50,12 +50,12 @@ jobs:
           path: _build/dist/moonnats-*.zip
           if-no-files-found: error
       - name: Verify three-node failover under load
-        run: python scripts/test_cluster.py --repetitions 3 --fault-delay-ms 500 --drop-ack-reply
+        run: python scripts/test_cluster.py --repetitions 3 --fault-delay-ms 500 --drop-ack-reply --server-trace
       - name: Retain cluster phase evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cluster-phase-evidence
-          path: .test-data/cluster-evidence/**/*.json*
+          path: .test-data/cluster-evidence/
           include-hidden-files: true
           if-no-files-found: warn

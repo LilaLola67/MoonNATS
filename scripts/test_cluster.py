@@ -3,6 +3,7 @@ import argparse
 import asyncio
 from contextlib import ExitStack
 import json
+import gzip
 import os
 from pathlib import Path
 import signal
@@ -85,7 +86,7 @@ def allocate_ports():
 
 
 class Node:
-    def __init__(self, name, ports, directory, server):
+    def __init__(self, name, ports, directory, server, trace=False):
         self.name = name
         self.client_port, self.route_port, self.monitor_port = ports
         self.url = f"nats://127.0.0.1:{self.client_port}"
@@ -94,6 +95,7 @@ class Node:
         self.store = directory / name
         self.server = server
         self.process = None
+        self.trace = trace
 
     def configure(self, peers):
         routes = [f"nats-route://127.0.0.1:{peer.route_port}" for peer in peers if peer is not self]
@@ -101,6 +103,7 @@ class Node:
             f'server_name: "{self.name}"\n'
             f'listen: "127.0.0.1:{self.client_port}"\n'
             f'http: "127.0.0.1:{self.monitor_port}"\n'
+            f'debug: {str(self.trace).lower()}\ntrace: {str(self.trace).lower()}\n'
             f'jetstream {{ store_dir: {json.dumps(self.store.as_posix(), ensure_ascii=False)} }}\n'
             f'cluster {{ name: "MoonNATS_TEST", listen: "127.0.0.1:{self.route_port}", '
             f'routes: {json.dumps(routes)} }}\n', encoding="utf-8")
@@ -416,7 +419,7 @@ async def run_round(args, round_number, evidence):
     path.mkdir(exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix="cluster-", dir=path)).resolve()
     ports = allocate_ports()
-    nodes = [Node(f"mn{index+1}", ports[index*3:index*3+3], directory, args.server)
+    nodes = [Node(f"mn{index+1}", ports[index*3:index*3+3], directory, args.server, args.server_trace)
              for index in range(3)]
     passed = False
     started = time.monotonic()
@@ -445,6 +448,12 @@ async def run_round(args, round_number, evidence):
             shutil.rmtree(directory)
         else:
             record("failure-data-retained", directory=directory.name)
+            if args.server_trace:
+                for node in nodes:
+                    if node.log.exists():
+                        with node.log.open("rb") as source, gzip.open(
+                                evidence / f"round-{round_number}-{node.name}.log.gz", "wb") as target:
+                            shutil.copyfileobj(source, target)
 
 
 async def main(args):
@@ -503,6 +512,7 @@ if __name__ == "__main__":
     parser.add_argument("--repetitions", type=int, default=1)
     parser.add_argument("--fault-delay-ms", type=int, default=0)
     parser.add_argument("--drop-ack-reply", action="store_true")
+    parser.add_argument("--server-trace", action="store_true")
     args = parser.parse_args()
     if not 1 <= args.core_count <= 1000000 or not 128 <= args.jobs_per_phase <= 1000000:
         parser.error("load counts must be within 1–1000000, with at least 128 jobs per phase")
