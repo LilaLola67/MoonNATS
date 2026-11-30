@@ -138,7 +138,7 @@ python scripts/test_cluster.py --repetitions 3 --fault-delay-ms 500 --drop-ack-r
 
 丢弃一次 ACK 确认的反例中，旧测试以 127 != 128 失败，官方客户端核对服务端实际已有 128 条消息、ACK floor 为 128，pending 与 ack_pending 均为零。修复后记录 uncertain_acks=1，同时继续要求完整的最终状态与载荷断言通过。
 
-此前未标阶段的 TimeoutError 记录不足以唯一确定错误层级，其原始唯一根因仍未确认。本轮确定性反例定位的是上述两项测试缺陷。新流程提供后续超时的具体阶段及服务端证据，便于区分客户端恢复失败、测试时序问题和超过既定恢复预算。
+此前未标阶段的 TimeoutError 记录不足以倒推出当时的唯一错误层级。新流程先定位上述两项测试缺陷，随后在 CI 和本地重新捕获了选主后的消费停滞，协议追踪定位结果见下文。
 ### 本轮复验结果
 
 环境为 Windows native、MoonBit 1.0.0-rc1+3c0520448、NATS Server 2.15.2，本机回环三节点。下表按执行顺序保留每轮结果。整轮耗时包含准备、两批负载、选主、滚动重启和 Worker 崩溃恢复，并非单次重连耗时。
@@ -153,3 +153,22 @@ python scripts/test_cluster.py --repetitions 3 --fault-delay-ms 500 --drop-ack-r
 | 同负载，停机延迟 500ms，丢一次 ACK 确认 | 3 | 42.985 | 通过 | 12026 / 12026 | 0 / 0 |
 
 整改前保留原判据的八轮诊断有七轮通过、一轮在首批负载的确认计数断言失败（5998 != 6000）。该失败同样保留在证据中；随后用单次 ACK 确认丢失的确定性反例验证了该判据问题。该批次未复现原始未标阶段的 TimeoutError，不能用其他轮次的通过覆盖这项历史限制。
+
+### 终止状态先于消息到达的协议缺陷
+
+上述六轮通过后，CI 的三轮故障测试仍有第三轮失败：24 条选主期间消息已经发布，但消费回调只收到其中 1 条，服务端保留 24 条待确认消息，40 秒后 `leader-loss` 超时。启用服务器协议追踪后，本地十轮小负载测试中第 1、6、8 轮也复现了消费超时，原失败均予以保留。
+
+追踪记录显示同一订阅 SID 的实际次序如下；状态帧和数据在集群内经过不同的路由连接，状态帧可以抢先到达。
+
+```text
+HMSG <reply-inbox> 338 ... 409 Batch Completed, Nats-Pending-Messages: 0
+UNSUB 338
+HMSG moon.cluster.jobs 338 $JS.ACK....129... <in-flight payload>
+HMSG moon.cluster.jobs 338 $JS.ACK....131... <election-1 payload>
+```
+
+旧 `pull_each` 遇到 `Batch Completed` 就返回并退订，随后仍在途的消息被丢弃；服务端反复重投时可能持续遇到同一时序，直到外层消费预算到期。这是已复现的 SDK 拉取完成判定缺陷，不能仅凭前面的成功轮次排除。
+
+现在根据 `Nats-Pending-Messages` 计算本批实际应收到的条数，收齐后才退订。相同处理覆盖 408 到期、409 批次完成与字节限额状态；非法计数会报错。在原 `expires_ms + 1000` 预算内缺少已声明发送的数据时，仍以真实超时结束，不返回伪完整的批次，也不会无限等待。
+
+`scripts/pull_order.py` 对真实服务器的回复进行固定重排，让终止状态先到、数据延后 20ms，同时单独丢弃一条已声明发送的数据。旧版在首个场景稳定得到 `0 != 3`；修复版的 native TCP 和 JS WebSocket 均通过批次完成、到期、字节限额、托管 Worker 和缺失数据超时测试。官方 Python 客户端另行核对各成功 Consumer 的 ACK floor 为 3、pending/ack_pending 为零，缺失数据场景保留 3 条未确认消息。该回归已加入完整集成 CI。

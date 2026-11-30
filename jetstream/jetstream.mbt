@@ -402,26 +402,55 @@ async fn Consumer::pull_each(
     reply_to=inbox,
   )
   let mut delivered = 0
-  let deadline = @async.now() + expires_ms.to_int64() + 1000L
-  while delivered < batch {
-    let remaining = deadline - @async.now()
-    if remaining <= 0L {
-      break
-    }
-    let (msg, header_size) = sub.next_with_header_size(
-      timeout_ms=remaining.to_int(),
-    )
-    match msg.headers.status {
-      Some(100) => ()
-      Some(404) | Some(408) => break
-      Some(409) if msg.headers.description == "Batch Completed" => break
-      Some(409) if delivered > 0 &&
-        msg.headers.description == "Message Size Exceeds MaxBytes" => break
-      Some(code) => raise Status(code, msg.headers.description)
-      None => {
-        deliver(msg, header_size)
-        delivered += 1
+  let mut expected = batch
+  @async.with_timeout(expires_ms + 1000, () => {
+    while delivered < expected {
+      let (msg, header_size) = sub.next_with_header_size(
+        timeout_ms=expires_ms + 1000,
+      )
+      match msg.headers.status {
+        Some(100) => ()
+        Some(404) | Some(408) =>
+          expected = pull_completion_count(msg.headers, batch, delivered)
+        Some(409) if msg.headers.description == "Batch Completed" =>
+          expected = pull_completion_count(msg.headers, batch, batch)
+        Some(409) if msg.headers.description == "Message Size Exceeds MaxBytes" => {
+          expected = pull_completion_count(msg.headers, batch, delivered)
+          if expected == 0 {
+            raise Status(409, msg.headers.description)
+          }
+        }
+        Some(code) => raise Status(code, msg.headers.description)
+        None => {
+          deliver(msg, header_size)
+          delivered += 1
+        }
       }
+      guard delivered <= expected else {
+        raise Invalid("inconsistent pull completion count")
+      }
+    }
+  })
+}
+
+///|
+// Cluster status and data can arrive over different routes. A terminal status
+// accounts for server deliveries; those deliveries may still be in transit.
+fn pull_completion_count(
+  headers : @wire.Headers,
+  batch : Int32,
+  fallback : Int32,
+) -> Int32 raise {
+  match headers.get("Nats-Pending-Messages") {
+    None => fallback
+    Some(value) => {
+      let pending = @string.parse_int(value) catch {
+        _ => raise Invalid("invalid pull pending message count")
+      }
+      guard pending >= 0 && pending <= batch else {
+        raise Invalid("invalid pull pending message count")
+      }
+      batch - pending
     }
   }
 }

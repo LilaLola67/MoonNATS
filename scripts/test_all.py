@@ -26,17 +26,20 @@ def serving(name, config):
             yield process
         finally:
             if process.poll() is None: process.terminate();process.wait(timeout=5)
-for package in ['integration','oracle','recovery','auth_integration','moonnats','ws_integration','extended_integration','fault_integration','benchmark']:
+for package in ['integration','oracle','recovery','auth_integration','moonnats','ws_integration','extended_integration','fault_integration','benchmark','pull_integration']:
     run('moon','build','cmd/'+package,'--target','native')
 run('moon','build','cmd/ws_integration','--target','js')
 run('moon','build','cmd/integration','--target','js')
 run('moon','build','cmd/extended_integration','--target','js')
+run('moon','build','cmd/pull_integration','--target','js')
 config='listen: "127.0.0.1:14222"\njetstream { store_dir: ".test-data/jetstream" }\nwebsocket { listen: "127.0.0.1:18080", no_tls: true }\n'
 with serving('test',config):
     run(executable('integration'))
     run(executable('extended_integration'))
     run(sys.executable,'scripts/fault_proxy.py')
     run(sys.executable,'scripts/jetstream_faults.py',executable('fault_integration'))
+    run(sys.executable,'scripts/pull_order.py',executable('pull_integration'))
+    run(sys.executable,'scripts/pull_order.py','node',root/'_build/js/debug/build/cmd/pull_integration/pull_integration.js')
     run(sys.executable,'scripts/worker_benchmark.py','--current-only','--repetitions','1')
     # JavaScript uses the browser-standard WebSocket transport.
     os.environ['MOONNATS_TEST_URL']='ws://127.0.0.1:18080'

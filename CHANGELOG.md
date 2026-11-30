@@ -2,6 +2,7 @@
 
 ## 0.4.0
 
+- Fix pull batches that receive terminal status before their in-transit data: honor server pending counts before unsubscribing, with a bounded deadline and TCP/WebSocket reordering regressions.
 - Add bounded phase diagnostics for cluster failover, publication progress, client reconnects and server Consumer state. Retain failed test data and all repeated-round results.
 - Gate election-period publishing on confirmation that the leader process has actually stopped.
 - Reconcile load completion with the server ACK floor and zero pending counts. Exercise lost ACK confirmations without treating an uncertain reply as missing data.
