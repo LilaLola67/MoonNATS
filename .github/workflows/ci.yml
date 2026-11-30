@@ -43,5 +43,11 @@ jobs:
       - run: python -m pip install -r scripts/requirements-test.txt
       - run: python scripts/download_server.py
       - run: python scripts/test_all.py
+      - name: Retain verified browser and CLI distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: moonnats-distributions
+          path: _build/dist/moonnats-*.zip
+          if-no-files-found: error
       - name: Verify three-node failover under load
         run: python scripts/test_cluster.py

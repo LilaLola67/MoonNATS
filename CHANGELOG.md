@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.8
+
+- Retain complete upstream license, copyright and NOTICE texts in the source package and browser/CLI distributions.
+- Add verified release packaging with a standalone browser page, an embedded JS license banner and native CLI legal files.
+- Check packaged notices in CI, reject stripped or altered legal files, and run shipped artifacts against a real NATS server.
+
 ## 0.3.7
 
 - Serialize OrderedReader close with active reads and recovery. Reject reads after closure, wait for in-flight resets, and allow failed Consumer cleanup to be retried.

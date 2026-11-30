@@ -10,8 +10,8 @@ parser=argparse.ArgumentParser();parser.add_argument('--server');args=parser.par
 ext='.exe' if os.name=='nt' else ''
 server=Path(args.server).resolve() if args.server else next((root/'.tools/nats-server').rglob('nats-server'+ext))
 (root/'.tools').mkdir(exist_ok=True);(root/'.test-data').mkdir(exist_ok=True)
-def run(*command):
-    subprocess.run([str(x) for x in command],check=True,timeout=90,cwd=root)
+def run(*command, timeout=90):
+    subprocess.run([str(x) for x in command],check=True,timeout=timeout,cwd=root)
 def executable(package):
     # Moon's native backend uses .exe on Linux as well as Windows.
     return root/'_build/native/debug/build/cmd'/package/(package+'.exe')
@@ -48,6 +48,7 @@ with serving('test',config):
     run(sys.executable,'scripts/micro_oracle.py')
     run(executable('benchmark'))
     run(sys.executable,'scripts/package_smoke.py')
+    run(sys.executable,'scripts/distribution_test.py',timeout=240)
     run(executable('oracle'));run(sys.executable,'scripts/oracle.py');run(executable('oracle'),'--verify')
     os.environ['MOONNATS_URL']='nats://127.0.0.1:14222'
     for example in ['pubsub','request_reply','tasks','micro','workers','reliable_tasks']:

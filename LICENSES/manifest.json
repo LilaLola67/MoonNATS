@@ -1,0 +1,16 @@
+{
+  "toolchain": "1.0.0-rc1+3c0520448",
+  "dependencies": {
+    "moonbitlang/x": "0.5.7",
+    "hustcer/ed25519": "0.6.1"
+  },
+  "files": {
+    "hustcer-ed25519-LICENSE.txt": "e51e1802029f4875fb962d6fe20842a93f62812c81db51eaa7f0c756dc1adc5d",
+    "moonbit-core-LICENSE.txt": "86460c45017ffacb9aa9e18850fa9fdb036339dc8851125465f4a3f3442fc894",
+    "moonbit-core-NOTICE.txt": "a20a618afc132a32e340f567fc2fb4296cfbefda7284422b6085afcd394e478d",
+    "moonbit-toolchain-CREDITS.md": "e7bc8f224fc1ee6df7263566af219fcea22e475c2df0a1f1d86c01aa0f717536",
+    "moonbitlang-x-Apache-2.0.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "moonbitlang-x-bcrypt-LICENSE.txt": "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90",
+    "moonbitlang-x-COPYRIGHT.txt": "23405cbb7454b73d826ba0d0fa9af1375b223fae6bfa0eaee42ca533721fa1ae"
+  }
+}

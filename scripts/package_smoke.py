@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+from package_distribution import legal_files
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,6 +22,9 @@ def main():
         sandbox = Path(directory)
         dependency = sandbox / "dependency"
         with zipfile.ZipFile(archive) as package:
+            for name, expected in legal_files().items():
+                if package.read(name).decode("utf-8").replace("\r\n", "\n") != expected:
+                    raise ValueError(f"source package lost legal text: {name}")
             for item in package.infolist():
                 if not (dependency / item.filename).resolve().is_relative_to(dependency.resolve()):
                     raise ValueError("package archive contains a path outside its root")

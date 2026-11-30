@@ -21,14 +21,14 @@ MoonBit 原生 NATS 客户端，提供异步消息通信、JetStream 持久消�
 
 协议与认证包支持 native、JS、wasm、wasm-gc。客户端及上层消息 API 支持 native 和 JS；JS 使用浏览器标准 WebSocket API，原生支持 TCP、TLS、WebSocket。CLI 为 native。
 
-当前版本 0.3.7，API 仍可能调整。
+当前版本 0.3.8，API 仍可能调整。
 
 ## 从 Mooncakes 安装
 
 在已有 MoonBit 项目根目录运行：
 
 ```sh
-moon add LilaLola67/moonnats@0.3.7
+moon add LilaLola67/moonnats@0.3.8
 ```
 
 安装后可按下文的[库用法](#库用法)导入所需的包。
@@ -131,6 +131,15 @@ python -m http.server 12800 --bind 127.0.0.1
 ```
 
 打开 `http://127.0.0.1:12800/examples/browser/`，连接到已配置的 NATS WebSocket 地址。测试配置示例见 [兼容说明](docs/compatibility.md)。
+
+对外部署浏览器示例或分发 CLI 时，生成包含完整许可证与第三方声明的压缩包：
+
+```sh
+python scripts/package_distribution.py browser
+python scripts/package_distribution.py cli
+```
+
+产物位于 `_build/dist/`。浏览器包解压后即可作为静态目录部署，包含带完整声明头的 `browser.js`、示例页面和许可证文件。CLI 包包含当前平台的可执行文件和同样的声明文件。分发时保留包内的 `LICENSE`、`NOTICE`、`THIRD_PARTY.md` 及 `LICENSES/`；依赖版本与上游来源见 [第三方说明](THIRD_PARTY.md)。
 
 ## 来源与许可证
 
