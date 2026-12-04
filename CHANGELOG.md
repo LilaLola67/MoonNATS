@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Allow object and bucket links to replace existing links and reuse names of deleted objects or links, following NATS ADR-20. Preserve live regular objects and target validation.
+- Cover both link APIs against seven destination states on native/JS, including release rollback, cross-kind replacement, watches, listing, invalid targets and sealed writes. Verify retargeted links and foreign deletion markers with the official Python SDK.
+- Add a runnable object-release example and update the link compatibility documentation.
+
 ## 0.4.0
 
 - Fix pull batches that receive terminal status before their in-transit data: honor server pending counts before unsubscribing, with a bounded deadline and TCP/WebSocket reordering regressions.

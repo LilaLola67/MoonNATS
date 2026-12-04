@@ -55,14 +55,17 @@ async fn Bucket::link(
 ) -> ObjectInfo {
   @js.validate_name(bucket)
   ignore(meta_subject(self.name, name))
-  let exists = try {
-    ignore(self.get_info(name))
-    true
+  let conflicts = try {
+    let previous = self.get_info(name)
+    // Links can be replaced, and a deletion marker releases the name.
+    // A live regular object must retain its metadata and chunks.
+    !previous.deleted &&
+    !(previous.raw is { "options": { "link": Object(_), .. }, .. })
   } catch {
     @js.Api(404, _, _) => false
     e => raise e
   }
-  guard !exists else { raise @js.Invalid("link name already exists") }
+  guard !conflicts else { raise @js.Invalid("link name already exists") }
   let link : Map[String, Json] = { "bucket": Json(bucket) }
   if target is Some(value) {
     link["name"] = Json(value)

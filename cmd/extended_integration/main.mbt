@@ -313,6 +313,7 @@ async fn main {
       println(
         "object management: metadata watch, metadata updates, object/bucket links and sealing PASS",
       )
+      object_link_lifecycle(js)
       let echo = @micro.Endpoint::new("echo", "extended.echo", msg => {
         @micro.Response::ok(msg.payload)
       })

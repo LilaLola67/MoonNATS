@@ -54,7 +54,7 @@ with serving('test',config):
     run(sys.executable,'scripts/distribution_test.py',timeout=240)
     run(executable('oracle'));run(sys.executable,'scripts/oracle.py');run(executable('oracle'),'--verify')
     os.environ['MOONNATS_URL']='nats://127.0.0.1:14222'
-    for example in ['pubsub','request_reply','tasks','micro','workers','reliable_tasks']:
+    for example in ['pubsub','request_reply','tasks','micro','workers','reliable_tasks','object_release']:
         run('moon','run','examples/'+example,'--target','native')
     env={**os.environ}
     del os.environ['MOONNATS_URL']

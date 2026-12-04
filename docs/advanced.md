@@ -77,12 +77,23 @@ watch.close()
 ignore(objects.add_link("latest", objects.name, "report.bin"))
 let bytes = objects.get("latest")
 ignore(bytes)
+// Publish another version and update the stable alias.
+ignore(objects.put("report-v2.bin", b"new version"))
+ignore(objects.add_link("latest", objects.name, "report-v2.bin"))
 ignore(objects.add_bucket_link("archive", "ARCHIVE"))
 let archive = objects.linked_bucket("archive")
 println(archive.name)
 ```
 
-`watch(updates_only=false)` 先回放现存元数据；删除标记也会返回。`status()` 查询底层状态，`seal()` 封存后服务器拒绝修改，不能通过常规更新撤销。链接不能覆盖现有名字；目标对象必须存在且非链接。读取外部创建的链接有 16 层限制。
+`watch(updates_only=false)` 先回放现存元数据；删除标记也会返回。`status()` 查询底层状态，`seal()` 封存后服务器拒绝修改，不能通过常规更新撤销。对象链接与 Bucket 链接均可覆盖已有的两种链接，也可复用已删除对象或链接的名字；仍存活的普通对象不能被链接覆盖。对象链接的目标必须存在、未删除且非链接。读取外部创建的链接有 16 层限制。同名链接的变更由应用串行执行，当前不提供元数据 CAS。
+
+固定名称发布与删除后重建的完整示例：
+
+```sh
+moon run examples/object_release --target native
+```
+
+示例读取 `MOONNATS_URL`（默认 `nats://127.0.0.1:4222`），需启用 JetStream。它使用独立 Bucket 并在退出时清理，依次验证 `latest` 从第一版切换到第二版、删除后重建，以及复用已删除普通对象的名称。
 
 ## 凭据与 TLS
 

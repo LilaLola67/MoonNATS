@@ -21,6 +21,7 @@ python scripts/test_all.py
 | --- | --- |
 | 协议/认证单元测试 | 任意分片、二进制、畸形帧、长度边界、Int64 精度、NKey 向量、creds 格式、配置校验 |
 | integration / extended_integration | native 与 JS 的消息、持久化、KV、对象、Worker、发布确认、Push 流控/心跳、有序恢复、微服务生命周期 |
+| object_link_lifecycle | native/JS 分别覆盖对象/Bucket 链接与 7 种名称状态的 14 种组合，并核对固定别名换版与回滚、Watch、列举、目标内容不变、非法目标及封存后的拒绝写入 |
 | fault_proxy.py | 真实服务器链路分片、二进制往返、Lame Duck INFO 注入与主动重连 |
 | recovery.py | 持久化服务器重启、订阅与 Worker 恢复、未确认任务重投、有界断线缓存、配置快照重建和过期键排除 |
 | tls_policy.py | 停掉已验证的 TLS 服务器后，确认客户端拒绝拨号到明文备用地址 |
@@ -30,6 +31,14 @@ python scripts/test_all.py
 | micro_oracle.py | 官方 nats-py 请求 MoonNATS Endpoint、标准 PING/INFO/STATS 字段 |
 
 持续集成在 Ubuntu 上运行四后端检查/构建/单元测试，以及原生/Node WebSocket 真实服务器集成任务。认证和网络应用层在 native/JS 运行，wasm/wasm-gc 只验证其支持的协议与认证包。
+
+## 对象链接换版与名称复用
+
+0.4.1 按 [NATS ADR-20 的链接约定](https://github.com/nats-io/nats-architecture-and-design/blob/main/adr/ADR-20.md#objectstore-links) 修正名称冲突判断。两个链接接口分别测试：名字不存在、存活的普通对象、对象链接、Bucket 链接、已删除普通对象、已删除对象链接及已删除 Bucket 链接。只有存活普通对象这一组合应被拒绝；拒绝前后的元数据与完整内容必须保持一致。
+
+成功的链接替换需同时通过实际内容读取、Watch 更新及最新元数据核对；列表不得残留删除标记或重复名称。还会验证跨 Bucket 的版本切换和回滚，不得修改两个目标对象的原始分块数据。缺失、已删除或本身为链接的目标必须被拒绝，原有发布别名保持可读；封存后链接变更也必须失败。
+
+`oracle.py` 由官方 nats-py 读取 MoonNATS 改指向和删除后重建的链接，核对解析内容、目标名字及删除状态。随后由 MoonNATS 接管官方客户端写入的链接和已删除普通对象名称，验证元数据互操作。`examples/object_release` 提供独立 Bucket 上可重复运行的固定别名发布示例，完整集成 CI 同样执行该示例。
 
 ## 高负载与三节点集群
 
