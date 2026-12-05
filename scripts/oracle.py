@@ -1,5 +1,5 @@
 """Independent interop oracle. Requires nats-py==2.16.0; test-only."""
-import asyncio
+import asyncio, base64, json
 import nats
 from nats.js import api
 async def main():
@@ -12,6 +12,14 @@ async def main():
         objects=await js.object_store('MN_ORACLE')
         assert (await objects.get('moon.bin')).data == bytes(i%251 for i in range(300000))
         assert (await objects.get('moon-empty')).data == b''
+        assert (await objects.get('meta-renamed')).data == b'metadata interop'
+        renamed = await objects.get_info('meta-renamed')
+        assert renamed.headers['Tag'] == ['one', 'two']
+        # nats-py 2.16.0 does not expose ObjectInfo.metadata; verify the standard
+        # metadata field through its raw stream-message API as well.
+        meta_subject = '$O.MN_ORACLE.M.' + base64.urlsafe_b64encode(b'meta-renamed').decode()
+        raw = await js.get_last_msg('OBJ_MN_ORACLE', meta_subject)
+        assert json.loads(raw.data)['metadata'] == {'role': 'interop'}
         assert (await objects.get('moon-link')).data == bytes(i%251 for i in range(300000))
         for name in ('release-current', 'release-retired', 'release-recycled'):
             assert (await objects.get(name)).data == b'version-two'

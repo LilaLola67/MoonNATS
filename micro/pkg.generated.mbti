@@ -8,7 +8,7 @@ import {
 }
 
 // Values
-pub async fn[X] with_service(@client.Client, String, String, Array[Endpoint], async (Service) -> X, metadata? : @json.Json) -> X
+pub async fn[X] with_service(@client.Client, String, String, Array[Endpoint], async (Service) -> X, metadata? : @json.Json, description? : String) -> X
 
 // Errors
 
@@ -18,7 +18,7 @@ pub struct Endpoint {
   subject : String
   // private fields
 }
-pub fn Endpoint::new(String, String, async (@client.Received) -> Response, queue? : String) -> Self
+pub fn Endpoint::new(String, String, async (@client.Received) -> Response, queue? : String, metadata? : @json.Json) -> Self
 
 pub struct Response {
   // private fields

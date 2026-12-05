@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2
+
+- Complete KV history and object listing across partial fetch batches; preserve durable Consumer identity during updates and validate multi-page results.
+- Make PushReader and KV Watch closure reject pending/queued reads, tolerate repeated cleanup and retry failed deletes. Clean up uncertain creates only when the server's delivery subject proves ownership.
+- Add object metadata rename and Headers updates, preserve data chunks on failed uploads, and expose server modification times on reads, listing and watches.
+- Drain service subscriptions when stopping, accept standard SemVer, validate and copy service/endpoint metadata, and include service descriptions.
+- Align CLI --version with the protocol/module version; test CLI data paths and failed-download cleanup. Rotate authentication passwords during restart testing and isolate integration stores per run.
+- Add an implementation/test coverage map, native/JS lifecycle fault cases and official-SDK metadata interoperability checks.
+
 ## 0.4.1
 
 - Allow object and bucket links to replace existing links and reuse names of deleted objects or links, following NATS ADR-20. Preserve live regular objects and target validation.

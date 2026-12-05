@@ -15,7 +15,14 @@ async fn main {
       reconnect_jitter_ms=10,
       credentials=_ => {
         credential_calls += 1
-        @wire.ConnectOptions::new()
+        @wire.ConnectOptions::new(
+          user="recovery-user",
+          password=if credential_calls == 1 {
+            "synthetic-before-restart"
+          } else {
+            "synthetic-after-restart"
+          },
+        )
       },
     ),
     c => {
@@ -56,6 +63,13 @@ async fn main {
         "MN_WORKER_RECOVERY",
         "durable",
         @js.ConsumerConfig::new(filter="recovery.jobs", ack_wait_ms=500),
+      )
+      worker.update(
+        @js.ConsumerConfig::new(
+          filter="recovery.jobs",
+          ack_wait_ms=500,
+          max_ack_pending=20,
+        ).to_json(),
       )
       ignore(js.publish("recovery.jobs", b"retry after restart"))
       js.delete_stream("KV_MN_EXPIRING") catch {

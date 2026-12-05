@@ -58,8 +58,15 @@ async fn object_link_lifecycle(js : @js.JetStream) -> Unit {
         assert_eq(result.size, 0L)
         assert_eq(result.chunks, 0)
         let event = watch.next()
-        assert_eq(event.raw, result.raw)
-        assert_eq(objects.get_info(name).raw, result.raw)
+        assert_eq(event.nuid, result.nuid)
+        assert_eq(objects.get_info(name).nuid, result.nuid)
+        guard event.raw is { "options": observed, .. } &&
+          result.raw is { "options": expected, .. } &&
+          objects.get_info(name).raw is { "options": actual, .. } else {
+          raise @js.Invalid("link options")
+        }
+        assert_eq(observed, expected)
+        assert_eq(actual, expected)
         if kind == "object" {
           assert_true(
             result.raw

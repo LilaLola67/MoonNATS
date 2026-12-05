@@ -4,6 +4,8 @@ pub struct PushReader {
   priv subscription : @client.Subscription
   priv lock : @async.Mutex
   priv heartbeat_ms : Int32
+  priv mut closed : Bool
+  priv mut cleaned : Bool
 }
 
 ///|
@@ -35,8 +37,27 @@ pub async fn JetStream::push_consumer(
   m["deliver_subject"] = Json(subject)
   m["flow_control"] = true
   m["idle_heartbeat"] = integer(heartbeat_ms.to_int64() * 1000000L)
+  m["inactive_threshold"] = integer(300000000000L)
+  let candidate = self.consumer(stream, name)
+  errdefer @async.protect_from_cancel(() => {
+    let state = Some(candidate.info()) catch { _ => None }
+    if state
+      is Some({ "config": { "deliver_subject": String(actual), .. }, .. }) &&
+      actual == subject {
+      candidate.delete() catch {
+        _ => ()
+      }
+    }
+  })
   let consumer = self.create_consumer_config(stream, name, Json::object(m))
-  { consumer, subscription, lock: @async.Mutex(), heartbeat_ms, }
+  {
+    consumer,
+    subscription,
+    lock: @async.Mutex(),
+    heartbeat_ms,
+    closed: false,
+    cleaned: false,
+  }
 }
 
 ///|
@@ -44,12 +65,19 @@ pub async fn PushReader::next(
   self : PushReader,
   timeout_ms~ : Int32 = 5000,
 ) -> @client.Received {
-  guard timeout_ms > 0 else { raise Invalid("push timeout") }
+  guard !self.closed && timeout_ms > 0 else {
+    raise Invalid("push reader closed or invalid timeout")
+  }
   @async.with_timeout(timeout_ms, () => {
     self.lock.acquire()
     defer self.lock.release()
+    guard !self.closed else { raise Invalid("push reader closed") }
     while true {
-      let msg = self.subscription.next(timeout_ms=self.heartbeat_ms * 3)
+      let msg = {
+        errdefer (if self.closed { raise Invalid("push reader closed") })
+        self.subscription.next(timeout_ms=self.heartbeat_ms * 3)
+      }
+      guard !self.closed else { raise Invalid("push reader closed") }
       match msg.headers.status {
         Some(100) => {
           if msg.reply_to is Some(reply) {
@@ -69,12 +97,21 @@ pub async fn PushReader::next(
 
 ///|
 pub async fn PushReader::close(self : PushReader) -> Unit {
-  defer @async.protect_from_cancel(() => {
+  self.closed = true
+  @async.protect_from_cancel(() => {
     self.consumer.js.client.unsubscribe(self.subscription) catch {
       _ => ()
     }
+    self.lock.acquire()
+    defer self.lock.release()
+    if !self.cleaned {
+      self.consumer.delete() catch {
+        Api(404, _, _) => ()
+        error => raise error
+      }
+      self.cleaned = true
+    }
   })
-  self.consumer.delete()
 }
 
 ///|

@@ -17,18 +17,18 @@ MoonBit 原生 NATS 客户端，提供异步消息通信、JetStream 持久消�
 | KV | 读写、创建、版本条件更新、历史、删除/清理标记、删除后重建、当前值与增量 Watch、带初始快照完成信号与重连重同步及 TTL 到期过滤的配置缓存 |
 | Object Store | 流式分块上传/下载、元数据、对象覆盖、列举、删除、SHA-256 校验、有界内存读取、元数据 Watch/更新、对象与 Bucket 链接、封存 |
 | 标准微服务 | Endpoint、队列组、标准错误响应、PING/INFO/STATS 发现与统计、停止收尾 |
-| 类型与工具 | 可自定义 Codec、类型化 JSON 发布/请求/订阅、原生诊断 CLI、六个使用示例与浏览器示例、Prometheus 文本指标、可复现基准 |
+| 类型与工具 | 可自定义 Codec、类型化 JSON 发布/请求/订阅、原生诊断 CLI、七个使用示例与浏览器示例、Prometheus 文本指标、可复现基准 |
 
 协议与认证包支持 native、JS、wasm、wasm-gc。客户端及上层消息 API 支持 native 和 JS；JS 使用浏览器标准 WebSocket API，原生支持 TCP、TLS、WebSocket。CLI 为 native。
 
-当前版本 0.4.1，API 仍可能调整。
+当前版本 0.4.2，API 仍可能调整。
 
 ## 从 Mooncakes 安装
 
 在已有 MoonBit 项目根目录运行：
 
 ```sh
-moon add LilaLola67/moonnats@0.4.1
+moon add LilaLola67/moonnats@0.4.2
 ```
 
 安装后可按下文的[库用法](#库用法)导入所需的包。
@@ -147,3 +147,4 @@ python scripts/package_distribution.py cli
 Apache-2.0。依据 [NATS Client Protocol](https://docs.nats.io/reference/protocols/client) 与 [JetStream API](https://docs.nats.io/reference/jetstream/api/) 实现，参考 [nats.go](https://github.com/nats-io/nats.go) 的能力划分和 KV/Object Store 协议约定。当前未移植其源码。依赖与测试工具来源见 [THIRD_PARTY.md](THIRD_PARTY.md)。MoonNATS 不是 NATS 官方客户端。
 
 高级接口与运行方式见 [进阶使用](docs/advanced.md)；故障注入与性能方法见 [验证说明](docs/validation.md)。
+各项能力与测试入口的对应关系见 [实现与验证范围](docs/capabilities.md)。

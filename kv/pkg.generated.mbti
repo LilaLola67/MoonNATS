@@ -55,6 +55,7 @@ pub struct Watch {
   bucket : Bucket
   subscription : @client.Subscription
   consumer : @jetstream.Consumer
+  // private fields
 }
 pub async fn Watch::close(Self) -> Unit
 pub async fn Watch::next(Self, timeout_ms? : Int32) -> Entry

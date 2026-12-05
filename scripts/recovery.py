@@ -5,14 +5,16 @@ server_exe=pathlib.Path(sys.argv[1]).resolve()
 client_exe=root/'_build/native/debug/build/cmd/recovery'/'recovery.exe'
 server=client=None
 log=open(root/'.tools/recovery-server.log','w')
-def start():
+def start(password):
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
-    p=subprocess.Popen([str(server_exe),'-a','127.0.0.1','-p','14225','-js','-sd',str(root/'.test-data/recovery-js')],stdout=log,stderr=log,cwd=root,creationflags=flags)
+    config=root/'.tools/recovery.local.conf'
+    config.write_text('listen: "127.0.0.1:14225"\njetstream { store_dir: ".test-data/recovery-js" }\nauthorization { users: [{ user: "recovery-user", password: "'+password+'" }] }\n',encoding='utf-8')
+    p=subprocess.Popen([str(server_exe),'-c',str(config)],stdout=log,stderr=log,cwd=root,creationflags=flags)
     time.sleep(.3)
     if p.poll() is not None: raise RuntimeError('Recovery test port unavailable')
     return p
 try:
-    server=start()
+    server=start('synthetic-before-restart')
     client=subprocess.Popen([str(client_exe)],cwd=root,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     lines=queue.Queue()
     def read_lines():
@@ -34,7 +36,7 @@ try:
                 server.terminate()
             server.wait(timeout=5)
             time.sleep(1.5)
-            server=start()
+            server=start('synthetic-after-restart')
     reader.join(timeout=2)
     while not lines.empty(): print(lines.get(),end='')
     print(client.stdout.read(),end='')

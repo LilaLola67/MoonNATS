@@ -60,6 +60,16 @@ async fn main {
           ),
         )
         ignore(objects.put("moon-empty", b""))
+        ignore(objects.put("meta-original", b"metadata interop"))
+        ignore(
+          objects.update_metadata(
+            "meta-original",
+            "renamed by MoonNATS",
+            new_name="meta-renamed",
+            metadata={ "role": "interop" },
+            headers=@wire.Headers::new(entries=[("Tag", "one"), ("Tag", "two")]),
+          ),
+        )
         ignore(objects.add_link("moon-link", "MN_ORACLE", "moon.bin"))
         ignore(objects.put("release-v1", b"version-one"))
         ignore(objects.put("release-v2", b"version-two"))

@@ -17,6 +17,8 @@ pub fn subscribe(String, Int32, queue? : String) -> Bytes raise ProtocolError
 
 pub fn unsubscribe(Int32, max_messages? : Int32) -> Bytes raise ProtocolError
 
+pub let version : String
+
 // Errors
 #derive(@debug.Debug)
 pub suberror ProtocolError {

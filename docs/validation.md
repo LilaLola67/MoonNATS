@@ -28,9 +28,15 @@ python scripts/test_all.py
 | package_smoke.py | 解包发行产物并由全新 MoonBit 工程导入，运行 Core 与 JetStream 示例 |
 | auth_integration | 证书与主机名拒绝、错误凭据、用户密码、Token、NKey、operator/account/user JWT、标准 creds、动态凭据、TLS-first |
 | oracle.py | 官方 nats-py 与 MoonNATS 双向读取 KV、对象与链接数据 |
+| scope_regressions | native/JS 的关闭、清理重试、资源所有权、短批次完整收集、元数据重命名/时间、服务停止、配置更新与分页 |
+| cli_checks.py | CLI 的数据操作、显式未 ACK 拉取、文件不覆盖及损坏下载无残留 |
 | micro_oracle.py | 官方 nats-py 请求 MoonNATS Endpoint、标准 PING/INFO/STATS 字段 |
 
 持续集成在 Ubuntu 上运行四后端检查/构建/单元测试，以及原生/Node WebSocket 真实服务器集成任务。认证和网络应用层在 native/JS 运行，wasm/wasm-gc 只验证其支持的协议与认证包。
+
+0.4.2 的范围检查和逐项测试入口见 [实现与验证范围](capabilities.md)。新增域代理会将真实 Pull 请求拆为每次一条，并提供相应到期计数，验证历史和 70 个对象的列举不会因短批次截断。创建故障在服务器已创建 Consumer 后返回错误，验证错误收尾时删除自己创建的资源；同名但不归本次调用所有的 Consumer 必须保留。删除故障只注入一次，验证再次 close 可以真正完成清理。
+
+0.4.1 的独立对照工程复现了 KV Watch/PushReader 第二次 close 返回 404、Service.stop 后晚到请求仍被接收、以及短批次历史只返回 3 条中的 1 条。新回归要求上述场景分别表现为幂等清理、已退订而返回无响应者、完整返回 3 条历史；不通过放宽断言处理。recovery 测试在服务器重启时更换合成密码，客户端必须调用动态凭据获得新密码；在重启前还更新 durable 配置，重启后核对仍从原 Consumer 继续消费。
 
 ## 对象链接换版与名称复用
 

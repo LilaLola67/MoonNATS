@@ -40,6 +40,7 @@ pub struct Endpoint {
   priv mut errors : Int64
   priv mut elapsed_ms : Int64
   priv mut last_error : String
+  priv metadata : Json
 }
 
 ///|
@@ -48,6 +49,7 @@ pub fn Endpoint::new(
   subject : String,
   handler : async (@client.Received) -> Response,
   queue~ : String = "q",
+  metadata~ : Json = {},
 ) -> Endpoint {
   {
     name,
@@ -58,6 +60,7 @@ pub fn Endpoint::new(
     errors: 0L,
     elapsed_ms: 0L,
     last_error: "",
+    metadata,
   }
 }
 
@@ -69,12 +72,17 @@ pub struct Service {
   priv endpoints : Array[Endpoint]
   priv metadata : Json
   priv started : String
+  priv description : String
+  priv stop_signal : @async.Semaphore
   priv mut stopped : Bool
 }
 
 ///|
 pub fn Service::stop(self : Service) -> Unit {
-  self.stopped = true
+  if !self.stopped {
+    self.stopped = true
+    self.stop_signal.release()
+  }
 }
 
 ///|
@@ -98,16 +106,18 @@ pub fn Service::info(self : Service, operation~ : String = "INFO") -> Json {
     "name": Json(self.name),
     "id": Json(self.id),
     "version": Json(self.version),
-    "metadata": self.metadata,
+    "metadata": metadata_copy(self.metadata),
     "type": Json("io.nats.micro.v1." + operation.to_lower() + "_response"),
   }
   if operation != "PING" {
+    fields["description"] = Json(self.description)
     fields["endpoints"] = Json::array(
       self.endpoints.map(ep => {
         let m : Map[String, Json] = {
           "name": Json(ep.name),
           "subject": Json(ep.subject),
           "queue_group": Json(ep.queue),
+          "metadata": metadata_copy(ep.metadata),
         }
         if operation == "STATS" {
           m["num_requests"] = Json::number(
@@ -150,31 +160,34 @@ pub async fn[X] with_service(
   endpoints : Array[Endpoint],
   f : async (Service) -> X,
   metadata~ : Json = {},
+  description~ : String = "",
 ) -> X {
   guard identifier(name) && !endpoints.is_empty() && metadata is Object(_) else {
     raise @client.InvalidOption("service configuration")
   }
-  let parts = version.split(".").to_array()
-  guard parts.length() == 3 &&
-    parts
-    .iter()
-    .all(p => !p.is_empty() && p.iter().all(c => c >= '0' && c <= '9')) else {
-    raise @client.InvalidOption("service version must be major.minor.patch")
+  guard semver(version) else {
+    raise @client.InvalidOption("service version must be SemVer")
   }
+  let service_metadata = string_metadata(metadata)
+  let validated_endpoints : Array[Endpoint] = []
   let seen : Map[String, Bool] = Map([])
   for ep in endpoints {
     guard identifier(ep.name) && !seen.contains(ep.name) else {
       raise @client.InvalidOption("endpoint name")
     }
     seen[ep.name] = true
-    ignore(@wire.subscribe(ep.subject, 1, queue=ep.queue))
+    validated_endpoints.push({ ..ep, metadata: string_metadata(ep.metadata), })
+    let queue = if ep.queue.is_empty() { None } else { Some(ep.queue) }
+    ignore(@wire.subscribe(ep.subject, 1, queue?))
   }
   let service : Service = {
     name,
     id: client.new_inbox().replace_all(old=".", new="_"),
     version,
-    endpoints: endpoints.copy(),
-    metadata,
+    endpoints: validated_endpoints,
+    metadata: service_metadata,
+    description,
+    stop_signal: @async.Semaphore(1, initial_value=0),
     started: @time.unix(@env.now().reinterpret_as_int64() / 1000L)
     .to_plain_date_time()
     .to_string() +
@@ -192,8 +205,16 @@ pub async fn[X] with_service(
   })
   let mut result = None
   @async.with_task_group(group => {
+    group.spawn_bg(() => {
+      service.stop_signal.acquire()
+      // Closing local inboxes cuts off new admissions; queued requests drain.
+      for sub in subscriptions {
+        client.unsubscribe(sub)
+      }
+    })
     for ep in service.endpoints {
-      let sub = client.subscribe(ep.subject, queue=ep.queue)
+      let queue = if ep.queue.is_empty() { None } else { Some(ep.queue) }
+      let sub = client.subscribe(ep.subject, queue?)
       subscriptions.push(sub)
       group.spawn_bg(() => {
         while !service.stopped || sub.pending() > 0 {
@@ -233,7 +254,7 @@ pub async fn[X] with_service(
         let sub = client.subscribe(subject)
         subscriptions.push(sub)
         group.spawn_bg(() => {
-          while !service.stopped {
+          while !service.stopped || sub.pending() > 0 {
             let msg = sub.next(timeout_ms=100) catch {
               @async.TimeoutError => continue
               e => {

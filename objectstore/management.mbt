@@ -16,11 +16,20 @@ pub async fn Bucket::seal(self : Bucket) -> Unit {
 
 ///|
 async fn Bucket::save_info(self : Bucket, raw : Json) -> ObjectInfo {
-  let item = info(raw)
+  guard raw is Object(fields) else { raise @js.Invalid("object metadata") }
+  let updated = fields.copy()
+  updated["mtime"] = Json(
+    @time.unix(@env.now().reinterpret_as_int64() / 1000L)
+    .to_plain_date_time()
+    .to_string() +
+    "Z",
+  )
+  let data = Json::object(updated)
+  let item = info(data)
   ignore(
     self.js.publish(
       meta_subject(self.name, item.name),
-      @utf8.encode(raw.stringify()),
+      @utf8.encode(data.stringify()),
       headers=@wire.Headers::new(entries=[("Nats-Rollup", "sub")]),
     ),
   )
@@ -33,17 +42,48 @@ pub async fn Bucket::update_metadata(
   name : String,
   description : String,
   metadata~ : Json = {},
+  new_name? : String,
+  headers? : @wire.Headers,
 ) -> ObjectInfo {
   let previous = self.get_info(name)
   guard !previous.deleted &&
-    metadata is Object(_) &&
+    metadata is Object(values) &&
+    values.values().all(value => value is String(_)) &&
     previous.raw is Object(fields) else {
     raise @js.Invalid("object metadata update")
   }
   let updated = fields.copy()
+  let target_name = new_name.unwrap_or(name)
+  ignore(meta_subject(self.name, target_name))
+  if target_name != name {
+    let occupied = try !self.get_info(target_name).deleted catch {
+      @js.Api(404, _, _) => false
+      error => raise error
+    }
+    guard !occupied else { raise @js.Invalid("object name already exists") }
+    updated["name"] = Json(target_name)
+  }
+  if headers is Some(headers) {
+    ignore(headers.encode())
+    guard headers.status is None else {
+      raise @js.Invalid("object headers must not contain a status")
+    }
+    let values : Map[String, Json] = Map([])
+    for (key, _) in headers.entries {
+      values[key] = Json(headers.get_all(key))
+    }
+    updated["headers"] = Json::object(values)
+  }
   updated["description"] = Json(description)
   updated["metadata"] = metadata
-  self.save_info(Json::object(updated))
+  let result = self.save_info(Json::object(updated))
+  if target_name != name {
+    self.js.purge_stream(
+      "OBJ_" + self.name,
+      filter=meta_subject(self.name, name),
+    )
+  }
+  result
 }
 
 ///|
@@ -146,7 +186,7 @@ pub async fn Watch::next(
   self : Watch,
   timeout_ms~ : Int32 = 5000,
 ) -> ObjectInfo {
-  info(@js.decode_json(self.reader.next(timeout_ms~).payload))
+  message_info(self.reader.next(timeout_ms~))
 }
 
 ///|

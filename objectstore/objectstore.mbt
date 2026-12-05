@@ -57,6 +57,27 @@ fn info(j : Json) -> ObjectInfo raise {
 }
 
 ///|
+fn timed_info(j : Json, modified : String) -> ObjectInfo raise {
+  guard j is Object(fields) else { raise @js.Invalid("object metadata") }
+  let updated = fields.copy()
+  updated["mtime"] = Json(modified)
+  info(Json::object(updated))
+}
+
+///|
+fn message_info(message : @client.Received) -> ObjectInfo raise {
+  let timestamp = @js.metadata(message).timestamp_ns
+  let modified = @time.unix(
+      timestamp / 1000000000L,
+      nanosecond=(timestamp % 1000000000L).to_int(),
+    )
+    .to_plain_date_time()
+    .to_string() +
+    "Z"
+  timed_info(@js.decode_json(message.payload), modified)
+}
+
+///|
 pub async fn create(
   js : @js.JetStream,
   name : String,
@@ -88,10 +109,11 @@ pub fn open(
 ///|
 pub async fn Bucket::get_info(self : Bucket, name : String) -> ObjectInfo {
   let j = self.js.get_message("OBJ_" + self.name, meta_subject(self.name, name))
-  guard j is { "message": { "data": String(data), .. }, .. } else {
+  guard j
+    is { "message": { "data": String(data), "time": String(modified), .. }, .. } else {
     raise @js.Invalid("object metadata")
   }
-  let result = info(@js.decode_json(@base64.decode(data)))
+  let result = timed_info(@js.decode_json(@base64.decode(data)), modified)
   guard result.bucket == self.name && result.name == name else {
     raise @js.Invalid("object identity mismatch")
   }
@@ -318,12 +340,15 @@ pub async fn Bucket::list(self : Bucket) -> Array[ObjectInfo] {
   while true {
     let batch = c.fetch(batch=64, expires_ms=200)
     for m in batch {
-      let item = info(@js.decode_json(m.payload))
+      let item = message_info(m)
       if !item.deleted {
         out.push(item)
       }
     }
-    if batch.length() < 64 {
+    if batch.is_empty() || @js.metadata(batch[batch.length() - 1]).pending == 0L {
+      guard @js.integer_field(c.info(), "num_pending") == 0L else {
+        raise @js.Invalid("object list incomplete")
+      }
       break
     }
   }

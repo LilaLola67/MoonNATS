@@ -54,8 +54,10 @@ websocket { listen: "127.0.0.1:18080", no_tls: true }
 - Ordered Reader 的 close 会先标记关闭，等待已开始的读取或重建退出，再删除最终 Consumer。关闭后的 next 返回错误。若删除因网络或服务器错误失败，可再次调用 close 重试；已删除的 Consumer 按清理成功处理。
 - ConfigCache 构建成功与 Snapshot 事件标记初始视图就绪；next 必须持续调用来应用变化。重连期间 ready 为 false/get 返回 None；恢复后发送全新 Snapshot。快照重建限时 10 秒，默认最多 10000 个键，序号缺口也触发重建。视图不是跨键事务快照，也不会自动运行后台更新任务。Bucket TTL 根据 Stream 配置和服务器写入时间计算，部署时需保持时钟同步。外部设置的单消息 TTL 可通过服务器到期标记反映到缓存。禁用标记时，本地到期过滤在读取时生效，不会凭空产生 Watch 事件。
 - 断线缓存默认 0（禁用）。仅缓冲未尝试发送、且不含回复主题的发布；请求与结果不确定的写入不重放。连接恢复后按顺序检查载荷上限（含 Headers）和 Headers 能力，跳过的消息通过 `BufferedPublishRejected` 逐条报告，兼容消息保持发送顺序。部分写失败通过 WriteUncertain 事件报告；关闭丢弃缓存通过 BufferDiscarded 报告。返回成功仅表示进入内存缓存，进程退出会丢失。
-- 微服务 Endpoint 在每个实例内顺序处理；同一队列组的多个实例可扩展并行处理。PING/INFO/STATS 遵循 io.nats.micro.v1；stop 等待在途处理。版本当前接受三段数字形式。
+- 微服务 Endpoint 在每个实例内顺序处理；同一队列组的多个实例可扩展并行处理，queue="" 关闭队列分组并使用广播。PING/INFO/STATS 遵循 io.nats.micro.v1；stop 退订服务主题并收尾本地已收到的请求，保留共享连接。版本接受标准 SemVer（含预发布和构建标识），拒绝数字标识的非法前导零。服务及 Endpoint 元数据为字符串映射，在服务启动时复制，后续修改传入值或 INFO 返回值不会修改服务状态。
 - 对象链接解析最多 16 层，Bucket 链接通过 linked_bucket 打开。两种链接允许覆盖已有链接、复用已删除对象或链接的名称，拒绝覆盖存活的普通对象；对象链接拒绝已删除、缺失或本身为链接的目标。封存后服务器拒绝修改。同名对象的元数据更新、链接切换与覆盖请由应用串行化，当前没有元数据 CAS。
 - 状态/事件回调应快速返回；指标不含凭据、服务器地址和主题标签。sent_messages 统计已接受的发布（包括缓存），并非持久化确认数；Publisher ack_metrics 单独统计成功 PubAck 次数及累计耗时。
 
 ConfigCache 的 close 会立即使缓存不可读，等待正在进行的读取和重同步退出后清理最终 Consumer。关闭后 next 返回错误，ready 为 false，get 返回 None，snapshot 返回错误。清理失败会报告错误，可在连接恢复后再次 close 重试；成功后的重复关闭不重复发送删除请求。
+
+类型化配置更新保留 Consumer 的既有名称与 durable 身份，不允许在 update 中改变身份；因此调整配置后重启服务器仍可绑定原 durable。普通 Push/Watch 由调用方持续读取，不替代可重建快照的 ConfigCache。历史和对象列表以服务端剩余计数确认完成，短批次不代表完整结果；不完整或失败的读取会报错。

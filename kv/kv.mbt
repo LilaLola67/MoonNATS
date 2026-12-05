@@ -199,7 +199,20 @@ pub async fn Bucket::history(self : Bucket, key : String) -> Array[Entry] {
     "filter_subject": Json("$KV." + self.name + "." + key),
   })
   defer @async.protect_from_cancel(() => c.delete() catch { _ => () })
-  c.fetch(batch=64, expires_ms=200).map(msg => self.entry(msg))
+  let out = []
+  while true {
+    let batch = c.fetch(batch=64, expires_ms=200)
+    for msg in batch {
+      out.push(self.entry(msg))
+    }
+    if batch.is_empty() || @js.metadata(batch[batch.length() - 1]).pending == 0L {
+      guard @js.integer_field(c.info(), "num_pending") == 0L else {
+        raise @js.Invalid("history incomplete")
+      }
+      break
+    }
+  }
+  out
 }
 
 ///|
@@ -207,6 +220,9 @@ pub struct Watch {
   bucket : Bucket
   subscription : @client.Subscription
   consumer : @js.Consumer
+  priv lock : @async.Mutex
+  priv mut closed : Bool
+  priv mut cleaned : Bool
 }
 
 ///|
@@ -224,8 +240,20 @@ pub async fn Bucket::watch(
     }
   })
   let name = "MN_" + inbox.replace_all(old=".", new="_")
+  let candidate = self.js.consumer("KV_" + self.name, name)
+  errdefer @async.protect_from_cancel(() => {
+    let state = Some(candidate.info()) catch { _ => None }
+    if state
+      is Some({ "config": { "deliver_subject": String(actual), .. }, .. }) &&
+      actual == inbox {
+      candidate.delete() catch {
+        _ => ()
+      }
+    }
+  })
   let consumer = self.js.create_consumer_config("KV_" + self.name, name, {
     "ack_policy": "none",
+    "inactive_threshold": @js.integer(300000000000L),
     "deliver_policy": Json(
       if updates_only {
         "new"
@@ -236,22 +264,51 @@ pub async fn Bucket::watch(
     "filter_subject": Json("$KV." + self.name + "." + pattern),
     "deliver_subject": Json(inbox),
   })
-  { bucket: self, subscription: sub, consumer, }
+  {
+    bucket: self,
+    subscription: sub,
+    consumer,
+    lock: @async.Mutex(),
+    closed: false,
+    cleaned: false,
+  }
 }
 
 ///|
 pub async fn Watch::next(self : Watch, timeout_ms~ : Int32 = 5000) -> Entry {
-  self.bucket.entry(self.subscription.next(timeout_ms~))
+  guard !self.closed && timeout_ms > 0 else {
+    raise @js.Invalid("KV watch closed or invalid timeout")
+  }
+  @async.with_timeout(timeout_ms, () => {
+    self.lock.acquire()
+    defer self.lock.release()
+    guard !self.closed else { raise @js.Invalid("KV watch closed") }
+    let msg = {
+      errdefer (if self.closed { raise @js.Invalid("KV watch closed") })
+      self.subscription.next(timeout_ms~)
+    }
+    guard !self.closed else { raise @js.Invalid("KV watch closed") }
+    self.bucket.entry(msg)
+  })
 }
 
 ///|
 pub async fn Watch::close(self : Watch) -> Unit {
-  defer @async.protect_from_cancel(() => {
+  self.closed = true
+  @async.protect_from_cancel(() => {
     self.bucket.js.client.unsubscribe(self.subscription) catch {
       _ => ()
     }
+    self.lock.acquire()
+    defer self.lock.release()
+    if !self.cleaned {
+      self.consumer.delete() catch {
+        @js.Api(404, _, _) => ()
+        error => raise error
+      }
+      self.cleaned = true
+    }
   })
-  self.consumer.delete()
 }
 
 ///|

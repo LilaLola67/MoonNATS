@@ -333,10 +333,32 @@ pub async fn Consumer::info(self : Consumer) -> Json {
 
 ///|
 pub async fn Consumer::update(self : Consumer, config : Json) -> Unit {
+  guard config is Object(fields) &&
+    self.info() is { "config": Object(previous), .. } else {
+    raise Invalid("consumer config")
+  }
+  let updated = fields.copy()
+  if updated.get("name") is Some(value) && value != Json(self.name) {
+    raise Invalid("consumer identity cannot be changed")
+  }
+  updated["name"] = Json(self.name)
+  match previous.get("durable_name") {
+    Some(String(durable)) if !durable.is_empty() => {
+      if updated.get("durable_name") is Some(value) && value != Json(durable) {
+        raise Invalid("consumer identity cannot be changed")
+      }
+      updated["durable_name"] = Json(durable)
+    }
+    _ =>
+      if updated.get("durable_name") is Some(String(durable)) &&
+        !durable.is_empty() {
+        raise Invalid("consumer identity cannot be changed")
+      }
+  }
   ignore(
     self.js.api("CONSUMER.CREATE." + self.stream + "." + self.name, data={
       "stream_name": Json(self.stream),
-      "config": config,
+      "config": Json::object(updated),
       "action": "update",
     }),
   )

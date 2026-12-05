@@ -12,6 +12,7 @@ MoonNATS source is licensed under Apache-2.0. Protocol definitions and compatibi
 | [hustcer/mbt-ed25519](https://github.com/hustcer/mbt-ed25519) | Dependency for Ed25519 key derivation and signatures | Apache-2.0 |
 | [nats-io/nats-server](https://github.com/nats-io/nats-server) | External test server, downloaded separately; not bundled | Apache-2.0 |
 | [nats-io/nats.py](https://github.com/nats-io/nats.py) | External independent interoperability tests; not runtime code | Apache-2.0 |
+| [python-websockets/websockets](https://github.com/python-websockets/websockets) | External test-only WebSocket transport for deterministic reply reordering; not bundled | BSD-3-Clause |
 
 Dependencies are resolved by the MoonBit toolchain and are not vendored into this repository. Test downloads, generated certificates and server data are excluded from both Git and package archives. The all-zero signing seed in the authentication regression vector is public synthetic test data and must never be used as a deployment key.
 

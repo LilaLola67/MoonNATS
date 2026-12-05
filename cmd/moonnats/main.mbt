@@ -1,6 +1,6 @@
 ///|
 let usage : String =
-  #|MoonNATS 0.4.1
+  #|MoonNATS 0.4.2
   #|Usage: moonnats COMMAND [ARGS]
   #|  info | stats | metrics | account-info
   #|  pub SUBJECT TEXT | request SUBJECT TEXT | sub SUBJECT [COUNT]
@@ -197,7 +197,7 @@ async fn main {
     return
   }
   if args == ["--version"] {
-    println("0.2.0")
+    println(@wire.version)
     return
   }
   run(args) catch {

@@ -11,6 +11,10 @@ async fn main {
     ),
     c => {
       let js = @js.JetStream::new(c)
+      if @env.args().contains("--scope-only") {
+        scope_regressions(js)
+        return
+      }
       js.delete_stream("MN_EXT") catch {
         _ => ()
       }
@@ -314,6 +318,7 @@ async fn main {
         "object management: metadata watch, metadata updates, object/bucket links and sealing PASS",
       )
       object_link_lifecycle(js)
+      scope_regressions(js)
       let echo = @micro.Endpoint::new("echo", "extended.echo", msg => {
         @micro.Response::ok(msg.payload)
       })

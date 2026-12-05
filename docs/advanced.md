@@ -95,6 +95,25 @@ moon run examples/object_release --target native
 
 示例读取 `MOONNATS_URL`（默认 `nats://127.0.0.1:4222`），需启用 JetStream。它使用独立 Bucket 并在退出时清理，依次验证 `latest` 从第一版切换到第二版、删除后重建，以及复用已删除普通对象的名称。
 
+元数据更新也支持重命名和重复 Headers，不重新上传对象的内容块：
+
+```moonbit
+ignore(objects.put("source.bin", b"content"))
+let previous = objects.get_info("source.bin")
+let renamed = objects.update_metadata(
+  "source.bin", "resource",
+  new_name="renamed.bin",
+  metadata={ "kind": "report" },
+  headers=@wire.Headers::new(entries=[("Tag", "one"), ("Tag", "two")]),
+)
+assert_eq(previous.nuid, renamed.nuid)
+assert_eq(objects.get("renamed.bin"), b"content")
+```
+
+`metadata` 为字符串到字符串的对象；Headers 使用标准对象元数据中的数组格式。重命名拒绝覆盖存活名称，允许使用已删除名称；新元数据发布确认后清理旧名称。它不是跨名称事务。`get_info`、`list` 和 Watch 的 `mtime` 使用服务器写入时间，避免将客户端时钟或外部元数据中的时间当成服务端时间。
+
+PushReader、KV Watch 和对象 Watch 的 `close` 会禁止后续读取并结束正在等待的读取；成功后的重复关闭不再次删除 Consumer。若删除失败，后续 close 可重试。创建结果不确定时只尝试清理投递地址与本次创建相符的 Consumer，不删除其他调用者已有的资源；无法立即清理的失联 Consumer 还受服务器的闲置到期设置约束。
+
 ## 凭据与 TLS
 
 ```moonbit

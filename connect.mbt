@@ -1,4 +1,7 @@
 ///|
+pub let version : String = "0.4.2"
+
+///|
 pub(all) struct ConnectOptions {
   name : String
   user : String?
@@ -35,7 +38,7 @@ pub fn connect_command(
     "tls_required": false,
     "name": Json(options.name),
     "lang": "moonbit",
-    "version": "0.4.1",
+    "version": Json(version),
     "protocol": 1,
     "headers": Json(headers),
     "no_responders": Json(headers),

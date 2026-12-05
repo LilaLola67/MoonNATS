@@ -1,6 +1,6 @@
 """Run real-server, authentication, fault, CLI and independent-client tests."""
 from pathlib import Path
-import argparse, asyncio, contextlib, os, subprocess, sys, time
+import argparse, asyncio, contextlib, json, os, subprocess, sys, time, uuid
 sys.dont_write_bytecode = True
 from client_faults import check_buffer, check_flush
 
@@ -32,7 +32,8 @@ run('moon','build','cmd/ws_integration','--target','js')
 run('moon','build','cmd/integration','--target','js')
 run('moon','build','cmd/extended_integration','--target','js')
 run('moon','build','cmd/pull_integration','--target','js')
-config='listen: "127.0.0.1:14222"\njetstream { store_dir: ".test-data/jetstream" }\nwebsocket { listen: "127.0.0.1:18080", no_tls: true }\n'
+test_store = root / '.test-data' / ('integration-' + uuid.uuid4().hex)
+config='listen: "127.0.0.1:14222"\njetstream { store_dir: '+json.dumps(test_store.as_posix(), ensure_ascii=False)+' }\nwebsocket { listen: "127.0.0.1:18080", no_tls: true }\n'
 with serving('test',config):
     run(executable('integration'))
     run(executable('extended_integration'))
@@ -49,6 +50,7 @@ with serving('test',config):
     run(executable('ws_integration'))
     run('node',root/'_build/js/debug/build/cmd/ws_integration/ws_integration.js')
     run(sys.executable,'scripts/micro_oracle.py')
+    run(sys.executable,'scripts/cli_checks.py')
     run(executable('benchmark'))
     run(sys.executable,'scripts/package_smoke.py')
     run(sys.executable,'scripts/distribution_test.py',timeout=240)
@@ -62,6 +64,9 @@ with serving('test',config):
     assert 'server_id' in result.stdout
     result=subprocess.run([str(executable('moonnats')),'metrics'],env=env,capture_output=True,text=True,check=True,timeout=10)
     assert 'moonnats_requests_total' in result.stdout
+    version = next(line.split('"')[1] for line in (root/'moon.mod').read_text().splitlines() if line.startswith('version ='))
+    result=subprocess.run([str(executable('moonnats')),'--version'],capture_output=True,text=True,check=True,timeout=10)
+    assert result.stdout.strip() == version
     result=subprocess.run([str(executable('moonnats')),'request','no.responder','hello'],env=env,capture_output=True,text=True,timeout=10)
     assert result.returncode==1 and 'error' in result.stderr
     print('CLI: info, nonzero error status and clean stderr PASS')
