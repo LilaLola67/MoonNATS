@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.3
+
+- Reclaim staged object chunks when metadata is explicitly rejected by the server or fails local publish validation. Surface failed cleanup with its upload NUID instead of silently ignoring it.
+- Reconcile lost metadata replies against the stored upload identity before retiring the previous generation. Keep uncertain data and return an identifiable outcome if reconciliation fails, including an inconclusive 404.
+- Protect the bounded metadata commit and old-generation cleanup from cancellation; retain cancellation cleanup while uploading data.
+- Add native/JS real-server capacity, overwrite, cancellation and lost-reply regressions, with independent SDK checks of actual storage and contents.
+
 ## 0.4.2
 
 - Complete KV history and object listing across partial fetch batches; preserve durable Consumer identity during updates and validate multi-page results.

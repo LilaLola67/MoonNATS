@@ -30,6 +30,7 @@ python scripts/test_all.py
 | oracle.py | 官方 nats-py 与 MoonNATS 双向读取 KV、对象与链接数据 |
 | scope_regressions | native/JS 的关闭、清理重试、资源所有权、短批次完整收集、元数据重命名/时间、服务停止、配置更新与分页 |
 | cli_checks.py | CLI 的数据操作、显式未 ACK 拉取、文件不覆盖及损坏下载无残留 |
+| object_upload_integration / object_upload_faults.py | native/JS 的元数据容量拒绝、数据块拒绝、本地载荷拒绝、失败覆盖、数据及提交阶段取消、元数据确认丢失、查询超时/404与清理失败；独立 SDK 核对内容、实际消息数和 Consumer 清理 |
 | micro_oracle.py | 官方 nats-py 请求 MoonNATS Endpoint、标准 PING/INFO/STATS 字段 |
 
 持续集成在 Ubuntu 上运行四后端检查/构建/单元测试，以及原生/Node WebSocket 真实服务器集成任务。认证和网络应用层在 native/JS 运行，wasm/wasm-gc 只验证其支持的协议与认证包。

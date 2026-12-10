@@ -4,6 +4,7 @@ package "LilaLola67/moonnats/objectstore"
 import {
   "LilaLola67/moonnats",
   "LilaLola67/moonnats/jetstream",
+  "moonbitlang/core/debug",
   "moonbitlang/core/json",
 }
 
@@ -13,6 +14,12 @@ pub async fn create(@jetstream.JetStream, String, max_bytes? : Int64) -> Bucket
 pub fn open(@jetstream.JetStream, String) -> Bucket raise @jetstream.JetStreamError
 
 // Errors
+#derive(@debug.Debug)
+pub(all) suberror UploadError {
+  UploadCleanupFailed(String, String, Error)
+  UploadOutcomeUnknown(String, String, String, Error)
+}
+pub fn UploadError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
 pub struct Bucket {

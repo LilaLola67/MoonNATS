@@ -69,6 +69,12 @@ match cache.next() {
 
 ## 对象管理
 
+`put`/`put_stream` 先写入独立 NUID 的数据块，再提交元数据。元数据收到服务器明确拒绝（包括容量不足），或发布前本地校验失败时，回收本次上传的数据块；失败的覆盖保留旧对象。数据阶段的取消或数据源异常也执行回收。
+
+元数据回包超时或连接异常时，查询服务端元数据，匹配本次 NUID、摘要、大小与块数后才视为提交成功并清理旧块。查询失败、返回旧版本或 404 都不能证明在途提交未生效，此时保留数据并抛出 `UploadOutcomeUnknown(bucket, name, nuid, cause)`，可稍后通过 `get_info` 核实；不要仅凭该错误删除新块。元数据提交与旧块清理会完成受请求超时约束的收尾，所以取消调用可能需要等待这段收尾。
+
+回收请求失败时抛出 `UploadCleanupFailed(bucket, nuid, cause)`，不静默吞掉错误。确认该上传未提交后，可重试 `js.purge_stream("OBJ_" + bucket, filter="$O." + bucket + ".C." + nuid)`。同名对象修改仍由调用方串行执行；持久网络故障下不承诺能够立即回收数据。
+
 ```moonbit
 let watch = objects.watch(updates_only=true)
 ignore(objects.update_metadata("report.bin", "daily report", metadata={ "kind": "report" }))

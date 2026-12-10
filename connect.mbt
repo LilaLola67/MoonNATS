@@ -1,5 +1,5 @@
 ///|
-pub let version : String = "0.4.2"
+pub let version : String = "0.4.3"
 
 ///|
 pub(all) struct ConnectOptions {

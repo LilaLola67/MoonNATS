@@ -140,13 +140,14 @@ pub async fn Bucket::put_stream(
   }
   let id = self.js.client.new_inbox().replace_all(old=".", new="_")
   let chunk_subject = "$O." + self.name + ".C." + id
-  let mut committing = false
+  let mut retain_chunks = false
+  let mut staged_chunks = false
   errdefer @async.protect_from_cancel(() => {
-    if committing {
+    if retain_chunks || !staged_chunks {
       return
     }
     self.js.purge_stream("OBJ_" + self.name, filter=chunk_subject) catch {
-      _ => ()
+      error => raise UploadCleanupFailed(self.name, id, error)
     }
   })
   let hash = @crypto.SHA256::new()
@@ -157,7 +158,17 @@ pub async fn Bucket::put_stream(
     while offset < bytes.length() {
       let end = (offset + chunk_size).min(bytes.length())
       let chunk = bytes[offset:end].to_owned()
-      ignore(self.js.publish(chunk_subject, chunk))
+      let previously_staged = staged_chunks
+      staged_chunks = true
+      try self.js.publish(chunk_subject, chunk) catch {
+        @js.Api(_, _, _) | @client.InvalidOption(_) as error => {
+          staged_chunks = previously_staged
+          raise error
+        }
+        error => raise error
+      } noraise {
+        _ => ()
+      }
       hash.update(chunk)
       size += chunk.length().to_int64()
       chunks += 1
@@ -180,20 +191,48 @@ pub async fn Bucket::put_stream(
     "mtime": Json(modified),
     "options": { "max_chunk_size": Json(chunk_size) },
   }
-  committing = true
-  ignore(
-    self.js.publish(
-      meta,
-      @utf8.encode(j.stringify()),
-      headers=@wire.Headers::new(entries=[("Nats-Rollup", "sub")]),
-    ),
-  )
-  if old is Some(previous) {
-    self.js.purge_stream(
-      "OBJ_" + self.name,
-      filter="$O." + self.name + ".C." + previous.nuid,
-    )
-  }
+  // Settle the bounded metadata request even if the caller cancels. A lost
+  // reply does not prove rejection: only a matching NUID confirms this commit.
+  @async.protect_from_cancel(() => {
+    retain_chunks = true
+    try
+      self.js.publish(
+        meta,
+        @utf8.encode(j.stringify()),
+        headers=@wire.Headers::new(entries=[("Nats-Rollup", "sub")]),
+      )
+    catch {
+      @js.Api(_, _, _) | @client.InvalidOption(_) as error => {
+        retain_chunks = false
+        raise error
+      }
+      cause => {
+        let confirmed = try {
+          let current = self.get_info(name)
+          !current.deleted &&
+          current.nuid == id &&
+          current.digest == digest &&
+          current.size == size &&
+          current.chunks == chunks
+        } catch {
+          _ => false
+        }
+        guard confirmed else {
+          // Even a 404 can race an in-flight commit. Keep both generations
+          // until the result can be established, rather than corrupting one.
+          raise UploadOutcomeUnknown(self.name, name, id, cause)
+        }
+      }
+    } noraise {
+      _ => ()
+    }
+    if old is Some(previous) {
+      self.js.purge_stream(
+        "OBJ_" + self.name,
+        filter="$O." + self.name + ".C." + previous.nuid,
+      )
+    }
+  })
   info(j)
 }
 

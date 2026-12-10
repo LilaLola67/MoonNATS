@@ -20,7 +20,7 @@
 | KV 条件更新、历史、删除/清理后重建 | Bucket.create/update/get/history/delete | integration 的 CAS、DEL/PURGE 与重建；scope_regressions 强制每批一条，核对完整历史及删除标记 |
 | KV 当前值与增量 Watch | Bucket.watch、Watch | integration；scope_regressions 的失败创建清理、关闭终止读取和重复清理 |
 | 配置初始快照、更新及重连重同步 | config_cache、ConfigCache | extended_integration 的空/非空 Snapshot、更新、删除、键数边界和 TTL；cache_lifecycle 的关闭竞态；recovery 的断线重同步 |
-| 对象流式传输、覆盖、大小限制及 SHA-256 | put_stream、get_to、put、get | integration 的分块/空对象/覆盖与损坏检测；scope_regressions 的数据源失败保留旧对象、清除未提交块、接收端失败和读取上限后的 Consumer 清理 |
+| 对象流式传输、覆盖、大小限制及 SHA-256 | put_stream、get_to、put、get | integration 的分块/空对象/覆盖与损坏检测；scope_regressions 的数据源/接收端失败；object_upload_integration 与 object_upload_faults 的容量/本地拒绝、取消、确认丢失、查询超时/404和清理失败 |
 | 对象元数据更新、重命名、Headers | update_metadata、get_info、watch | scope_regressions 的重命名、名称冲突、删除名称复用、重复 Headers 与内容不变；oracle.py 验证官方客户端读取重命名数据与 Headers |
 | 对象修改时间 | get_info、list、Watch.next | scope_regressions 写入错误的客户端 mtime，再检查查询、列举及 Watch 使用服务器时间 |
 | 对象与 Bucket 链接 | add_link、add_bucket_link、linked_bucket | object_link_lifecycle 的两类接口与七种目标名称状态、固定别名换版/回滚；oracle.py 的官方 SDK 互操作 |

@@ -26,17 +26,21 @@ def serving(name, config):
             yield process
         finally:
             if process.poll() is None: process.terminate();process.wait(timeout=5)
-for package in ['integration','oracle','recovery','auth_integration','moonnats','ws_integration','extended_integration','fault_integration','benchmark','pull_integration']:
+for package in ['integration','oracle','recovery','auth_integration','moonnats','ws_integration','extended_integration','fault_integration','benchmark','pull_integration','object_upload_integration']:
     run('moon','build','cmd/'+package,'--target','native')
 run('moon','build','cmd/ws_integration','--target','js')
 run('moon','build','cmd/integration','--target','js')
 run('moon','build','cmd/extended_integration','--target','js')
 run('moon','build','cmd/pull_integration','--target','js')
+run('moon','build','cmd/object_upload_integration','--target','js')
 test_store = root / '.test-data' / ('integration-' + uuid.uuid4().hex)
 config='listen: "127.0.0.1:14222"\njetstream { store_dir: '+json.dumps(test_store.as_posix(), ensure_ascii=False)+' }\nwebsocket { listen: "127.0.0.1:18080", no_tls: true }\n'
 with serving('test',config):
     run(executable('integration'))
     run(executable('extended_integration'))
+    run(executable('object_upload_integration'))
+    run(sys.executable,'scripts/object_upload_faults.py',executable('object_upload_integration'))
+    run(sys.executable,'scripts/object_upload_faults.py','node',root/'_build/js/debug/build/cmd/object_upload_integration/object_upload_integration.js')
     run(sys.executable,'scripts/fault_proxy.py')
     run(sys.executable,'scripts/jetstream_faults.py',executable('fault_integration'))
     run(sys.executable,'scripts/pull_order.py',executable('pull_integration'))
@@ -46,6 +50,7 @@ with serving('test',config):
     os.environ['MOONNATS_TEST_URL']='ws://127.0.0.1:18080'
     run('node',root/'_build/js/debug/build/cmd/integration/integration.js')
     run('node',root/'_build/js/debug/build/cmd/extended_integration/extended_integration.js')
+    run('node',root/'_build/js/debug/build/cmd/object_upload_integration/object_upload_integration.js')
     del os.environ['MOONNATS_TEST_URL']
     run(executable('ws_integration'))
     run('node',root/'_build/js/debug/build/cmd/ws_integration/ws_integration.js')
