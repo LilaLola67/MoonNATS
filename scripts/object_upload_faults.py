@@ -13,15 +13,20 @@ from websockets.exceptions import ConnectionClosed
 async def main(command):
     upstream_port = int(os.environ.get('MOONNATS_UPLOAD_UPSTREAM_PORT', '14222'))
     mode = 'normal'
-    counts = dict(lost_meta=0, lost_chunk=0, delayed_meta=0, unknown_meta=0,
+    counts = dict(lost_meta=0, lost_chunk=0, held_meta=0, released_meta=0, unknown_meta=0,
                   blocked_lookup=0, unknown_404=0, replaced_lookup=0, failed_purge=0, reconciled=0)
-    tasks, errors = set(), []
+    tasks, errors, held = set(), [], []
     oracle = await nats.connect(f'nats://127.0.0.1:{upstream_port}')
     js = oracle.jetstream()
 
     async def set_mode(msg):
         nonlocal mode
         mode = msg.data.decode()
+        if mode == 'release-meta-ack':
+            assert len(held) == 1
+            frame, send = held.pop()
+            counts['released_meta'] += 1
+            await send(frame)
         await msg.respond(b'ok')
 
     await oracle.subscribe('moon.upload.mode', cb=set_mode)
@@ -57,7 +62,7 @@ async def main(command):
             writer.write(line + payload)
             await writer.drain()
 
-    async def responses(reader, send, pending, deferred):
+    async def responses(reader, send, pending):
         while line := await reader.readline():
             fields = line.split()
             payload = b''
@@ -81,13 +86,9 @@ async def main(command):
                         await oracle.publish('moon.upload.phase', b'chunk')
                         await oracle.flush()
                         continue
-                    if kind == 'metadata' and policy == 'delayed-meta-ack':
-                        counts['delayed_meta'] += 1
-                        frame = line + payload
-                        async def later(frame=frame):
-                            await asyncio.sleep(0.15)
-                            await send(frame)
-                        deferred.append(asyncio.create_task(later()))
+                    if kind == 'metadata' and policy == 'held-meta-ack':
+                        counts['held_meta'] += 1
+                        held.append((line + payload, send))
                         await oracle.publish('moon.upload.phase', b'metadata')
                         await oracle.flush()
                         continue
@@ -109,7 +110,7 @@ async def main(command):
     async def bridge(reader, writer, websocket=None):
         task = asyncio.current_task()
         tasks.add(task)
-        upstream, directions, deferred = None, [], []
+        upstream, directions = None, []
         try:
             server_reader, upstream = await asyncio.open_connection('127.0.0.1', upstream_port)
             pending, subscriptions = {}, {}
@@ -130,7 +131,7 @@ async def main(command):
                 directions.append(asyncio.create_task(receive()))
             directions.extend([
                 asyncio.create_task(requests(reader, upstream, send, pending, subscriptions)),
-                asyncio.create_task(responses(server_reader, send, pending, deferred)),
+                asyncio.create_task(responses(server_reader, send, pending)),
             ])
             done, _ = await asyncio.wait(directions, return_when=asyncio.FIRST_COMPLETED)
             for finished in done:
@@ -140,9 +141,9 @@ async def main(command):
         except Exception as error:
             errors.append(error)
         finally:
-            for child in directions + deferred:
+            for child in directions:
                 child.cancel()
-            await asyncio.gather(*directions, *deferred, return_exceptions=True)
+            await asyncio.gather(*directions, return_exceptions=True)
             if websocket is None:
                 writer.close()
             else:
@@ -173,7 +174,8 @@ async def main(command):
                     process.kill()
                     await process.wait()
         assert not errors, errors
-        assert all(counts[x] == 1 for x in ('lost_meta', 'lost_chunk', 'delayed_meta', 'unknown_meta', 'blocked_lookup', 'unknown_404', 'replaced_lookup', 'failed_purge')), counts
+        assert not held
+        assert all(counts[x] == 1 for x in ('lost_meta', 'lost_chunk', 'held_meta', 'released_meta', 'unknown_meta', 'blocked_lookup', 'unknown_404', 'replaced_lookup', 'failed_purge')), counts
         assert counts['reconciled'] >= 1, counts
         state = (await js.stream_info('OBJ_UP_FAULT')).state
         assert state.messages == 8 and state.consumer_count == 0, state

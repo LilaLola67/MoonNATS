@@ -35,11 +35,12 @@ async fn upload_faults(js : @js.JetStream) -> Unit {
   let (messages, _, _) = upload_state(bucket)
   assert_eq(messages, 2L)
   let prior = bucket.put("cancel-meta", b"old")
-  upload_mode(js.client, "delayed-meta-ack")
+  upload_mode(js.client, "held-meta-ack")
   @async.with_task_group(group => {
     let task = group.spawn(() => ignore(bucket.put("cancel-meta", b"committed")))
     assert_eq(ready.next().payload, b"metadata")
     task.cancel()
+    upload_mode(js.client, "release-meta-ack")
     task.wait() catch {
       _ => ()
     }

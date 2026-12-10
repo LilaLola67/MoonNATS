@@ -39,6 +39,18 @@ python scripts/test_all.py
 
 0.4.1 的独立对照工程复现了 KV Watch/PushReader 第二次 close 返回 404、Service.stop 后晚到请求仍被接收、以及短批次历史只返回 3 条中的 1 条。新回归要求上述场景分别表现为幂等清理、已退订而返回无响应者、完整返回 3 条历史；不通过放宽断言处理。recovery 测试在服务器重启时更换合成密码，客户端必须调用动态凭据获得新密码；在重启前还更新 durable 配置，重启后核对仍从原 Consumer 继续消费。
 
+## 对象上传失败与回收
+
+0.4.3 的容量回归使用 400 字节 Bucket 连续拒绝两次 100 字节上传的元数据，核对数据块确曾写入、失败后消息数及占用字节均恢复为零，再上传空对象。覆盖失败另核对旧 NUID、内容和占用保持不变；同时检查首块拒绝及本地元数据载荷超限。
+
+`object_upload_faults.py` 只在真实服务器已返回成功确认后丢弃或扣留回包。提交期间取消通过显式握手实现：代理通知主任务提交已成功，主任务取消上传后才释放确认，不依赖固定等待时间。元数据核实请求的超时及一次 404 分别验证结果不确定时不会误删数据；清理请求注入一次明确失败，再用错误中的 NUID 重试回收。独立 nats-py 在创建自己的 Consumer 前检查 MoonNATS 留下的 Consumer 为零，并核对实际消息数和全部有效对象内容。完整 CI 同时运行 native/TCP 与 JS/WebSocket。
+
+只运行容量、覆盖及数据源取消回归，可在专用且启用 JetStream 的本地测试服务器上执行（默认 14222）：
+
+```sh
+moon run cmd/object_upload_integration --target native
+```
+
 ## 对象链接换版与名称复用
 
 0.4.1 按 [NATS ADR-20 的链接约定](https://github.com/nats-io/nats-architecture-and-design/blob/main/adr/ADR-20.md#objectstore-links) 修正名称冲突判断。两个链接接口分别测试：名字不存在、存活的普通对象、对象链接、Bucket 链接、已删除普通对象、已删除对象链接及已删除 Bucket 链接。只有存活普通对象这一组合应被拒绝；拒绝前后的元数据与完整内容必须保持一致。
