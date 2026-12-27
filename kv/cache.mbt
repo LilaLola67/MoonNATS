@@ -5,20 +5,20 @@ pub(all) enum CacheEvent {
 }
 
 ///|
-pub struct ConfigCache {
-  priv bucket : Bucket
-  priv pattern : String
-  priv max_keys : Int32
-  priv values : Map[String, CachedEntry]
-  priv mut max_age_ns : Int64
-  priv mut consumer : @js.Consumer
-  priv mut generation : Int64
-  priv mut delivered : Int64
-  priv mut ready_ : Bool
-  priv mut initial : Bool
-  priv mut closed : Bool
-  priv mut cleaned : Bool
-  priv lock : @async.Mutex
+struct ConfigCache {
+  bucket : Bucket
+  pattern : String
+  max_keys : Int32
+  values : Map[String, CachedEntry]
+  mut max_age_ns : Int64
+  mut consumer : @js.Consumer
+  mut generation : Int64
+  mut delivered : Int64
+  mut ready_ : Bool
+  mut initial : Bool
+  mut closed : Bool
+  mut cleaned : Bool
+  lock : @async.Mutex
 }
 
 ///|

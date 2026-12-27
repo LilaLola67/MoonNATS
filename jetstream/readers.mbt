@@ -115,17 +115,17 @@ pub async fn PushReader::close(self : PushReader) -> Unit {
 }
 
 ///|
-pub struct OrderedReader {
-  priv js : JetStream
-  priv stream : String
-  priv filter : String
-  priv mut consumer : Consumer
-  priv mut last_stream : Int64
-  priv mut delivered : Int64
-  priv mut generation : Int64
-  priv mut closed : Bool
-  priv mut cleaned : Bool
-  priv lock : @async.Mutex
+struct OrderedReader {
+  js : JetStream
+  stream : String
+  filter : String
+  mut consumer : Consumer
+  mut last_stream : Int64
+  mut delivered : Int64
+  mut generation : Int64
+  mut closed : Bool
+  mut cleaned : Bool
+  lock : @async.Mutex
 }
 
 ///|

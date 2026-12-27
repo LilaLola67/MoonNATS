@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "LilaLola67/moonnats/kv"
 
 import {
@@ -33,9 +33,7 @@ pub(all) enum CacheEvent {
   Updated(Entry)
 }
 
-pub struct ConfigCache {
-  // private fields
-}
+type ConfigCache
 pub async fn ConfigCache::close(Self) -> Unit
 pub fn ConfigCache::get(Self, String) -> Entry?
 pub async fn ConfigCache::next(Self, timeout_ms? : Int32) -> CacheEvent

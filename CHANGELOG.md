@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4
+
+- Build and test with MoonBit 1.0.0-rc3+59b6157b9 and its matching core. Expose private-state handles as opaque types while retaining their public methods.
+- Refresh the bundled core NOTICE and verify its full text in source, CLI and browser packages.
+- Check the compiler version in CI and document the expected offline example output.
+
 ## 0.4.3
 
 - Reclaim staged object chunks when metadata is explicitly rejected by the server or fails local publish validation. Surface failed cleanup with its upload NUID instead of silently ignoring it.

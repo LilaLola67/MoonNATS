@@ -1,20 +1,20 @@
 ///|
-pub struct Publisher {
-  priv js : JetStream
-  priv group : @async.TaskGroup
-  priv slots : @async.Semaphore
-  priv max_bytes : Int32
-  priv mut bytes : Int32
-  priv mut pending : Int32
-  priv mut failure : Error?
-  priv mut count : Int64
-  priv mut closed : Bool
-  priv mut elapsed_ms : Int64
+struct Publisher {
+  js : JetStream
+  group : @async.TaskGroup
+  slots : @async.Semaphore
+  max_bytes : Int32
+  mut bytes : Int32
+  mut pending : Int32
+  mut failure : Error?
+  mut count : Int64
+  mut closed : Bool
+  mut elapsed_ms : Int64
 }
 
 ///|
-pub struct PublishFuture {
-  priv task : @async.Task[PubAck]
+struct PublishFuture {
+  task : @async.Task[PubAck]
 }
 
 ///|

@@ -24,8 +24,8 @@ to LF. LICENSES/manifest.json records their SHA-256 values and the pinned versio
 
 | Retained text | Provenance |
 | --- | --- |
-| moonbit-core-LICENSE.txt and moonbit-core-NOTICE.txt | Unmodified legal texts from the official core archive for 1.0.0-rc1+3c0520448, https://cli.moonbitlang.com/cores/core-1.0.0-rc1%2B3c0520448.zip |
-| moonbit-toolchain-CREDITS.md | Official 1.0.0-rc1+3c0520448 toolchain CREDITS.md, including the simdutf MIT license. Optional compiler/optimizer entries describe the toolchain; these tools are not included in MoonNATS output archives. |
+| moonbit-core-LICENSE.txt and moonbit-core-NOTICE.txt | Unmodified legal texts from the official core archive for 1.0.0-rc3+59b6157b9, https://cli.moonbitlang.com/cores/core-1.0.0-rc3%2B59b6157b9.zip |
+| moonbit-toolchain-CREDITS.md | Official 1.0.0-rc3+59b6157b9 toolchain CREDITS.md, including the simdutf MIT license. Optional compiler/optimizer entries describe the toolchain; these tools are not included in MoonNATS output archives. |
 | hustcer-ed25519-LICENSE.txt | LICENSE from the Mooncakes hustcer/ed25519@0.6.1 archive, including the upstream copyright attribution |
 | moonbitlang-x-Apache-2.0.txt and moonbitlang-x-COPYRIGHT.txt | Full Apache-2.0 text and the original copyright/license header from moonbitlang/x@0.5.7 crypto/sha256.mbt. The registry module declares Apache-2.0 but omits a root LICENSE file. |
 | moonbitlang-x-bcrypt-LICENSE.txt | The upstream x@0.5.7 bcrypt license is retained in full for completeness; bcrypt is not used by MoonNATS. |

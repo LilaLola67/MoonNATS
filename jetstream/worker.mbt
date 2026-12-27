@@ -5,14 +5,14 @@ pub(all) enum AckMode {
 }
 
 ///|
-pub struct WorkControl {
-  priv stop_signal : @async.Semaphore
-  priv mut stopped_at : Int64?
-  priv mut active : Int32
-  priv mut completed : Int64
-  priv mut uncertain : Int64
-  priv mut peak_messages : Int32
-  priv mut peak_bytes : Int32
+struct WorkControl {
+  stop_signal : @async.Semaphore
+  mut stopped_at : Int64?
+  mut active : Int32
+  mut completed : Int64
+  mut uncertain : Int64
+  mut peak_messages : Int32
+  mut peak_bytes : Int32
 }
 
 ///|

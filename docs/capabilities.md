@@ -34,7 +34,7 @@
 
 ## 可复现命令
 
-固定工具链为 `.moonbit-version` 中的 MoonBit 1.0.0-rc1+3c0520448。完整命令见 [验证说明](validation.md)。
+固定工具链为 `.moonbit-version` 中的 MoonBit 1.0.0-rc3+59b6157b9。完整命令见 [验证说明](validation.md)。
 
 ```sh
 moon info

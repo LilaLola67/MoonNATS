@@ -164,8 +164,8 @@ pub async fn Bucket::linked_bucket(self : Bucket, name : String) -> Bucket {
 }
 
 ///|
-pub struct Watch {
-  priv reader : @js.PushReader
+struct Watch {
+  reader : @js.PushReader
 }
 
 ///|

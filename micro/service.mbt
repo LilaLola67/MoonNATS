@@ -1,7 +1,7 @@
 ///|
-pub struct Response {
-  priv payload : Bytes
-  priv headers : @wire.Headers
+struct Response {
+  payload : Bytes
+  headers : @wire.Headers
 }
 
 ///|

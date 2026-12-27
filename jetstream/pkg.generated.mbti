@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "LilaLola67/moonnats/jetstream"
 
 import {
@@ -122,9 +122,7 @@ pub(all) struct Metadata {
   pending : Int64
 }
 
-pub struct OrderedReader {
-  // private fields
-}
+type OrderedReader
 pub async fn OrderedReader::close(Self) -> Unit
 pub async fn OrderedReader::next(Self, timeout_ms? : Int32) -> @client.Received
 pub fn OrderedReader::sequence(Self) -> Int64
@@ -135,14 +133,10 @@ pub(all) struct PubAck {
   duplicate : Bool
 }
 
-pub struct PublishFuture {
-  // private fields
-}
+type PublishFuture
 pub async fn PublishFuture::wait(Self) -> PubAck
 
-pub struct Publisher {
-  // private fields
-}
+type Publisher
 pub fn Publisher::ack_metrics(Self) -> (Int64, Int64)
 pub async fn Publisher::flush(Self) -> Unit
 pub fn Publisher::pending(Self) -> Int32
@@ -185,9 +179,7 @@ pub(all) struct UncertainDisposition {
   cause : Error
 }
 
-pub struct WorkControl {
-  // private fields
-}
+type WorkControl
 pub fn WorkControl::active(Self) -> Int32
 pub fn WorkControl::completed(Self) -> Int64
 pub fn WorkControl::new() -> Self

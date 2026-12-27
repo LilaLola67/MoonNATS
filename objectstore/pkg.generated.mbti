@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "LilaLola67/moonnats/objectstore"
 
 import {
@@ -53,9 +53,7 @@ pub(all) struct ObjectInfo {
   raw : @json.Json
 }
 
-pub struct Watch {
-  // private fields
-}
+type Watch
 pub async fn Watch::close(Self) -> Unit
 pub async fn Watch::next(Self, timeout_ms? : Int32) -> ObjectInfo
 

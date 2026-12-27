@@ -21,21 +21,21 @@ MoonBit 原生 NATS 客户端，提供异步消息通信、JetStream 持久消�
 
 协议与认证包支持 native、JS、wasm、wasm-gc。客户端及上层消息 API 支持 native 和 JS；JS 使用浏览器标准 WebSocket API，原生支持 TCP、TLS、WebSocket。CLI 为 native。
 
-当前版本 0.4.3，API 仍可能调整。
+当前版本 0.4.4，API 仍可能调整。
 
 ## 从 Mooncakes 安装
 
 在已有 MoonBit 项目根目录运行：
 
 ```sh
-moon add LilaLola67/moonnats@0.4.3
+moon add LilaLola67/moonnats@0.4.4
 ```
 
 安装后可按下文的[库用法](#库用法)导入所需的包。
 
 ## 从源码运行
 
-需要 MoonBit **1.0.0-rc1** 或兼容版本、原生 C 编译器。CI 固定 `1.0.0-rc1+3c0520448`；JS 测试使用 Node.js 24。
+需要 MoonBit **1.0.0-rc3** 或兼容版本、原生 C 编译器。CI 固定 `1.0.0-rc3+59b6157b9`；JS 测试使用 Node.js 24。
 
 ```sh
 git clone https://github.com/LilaLola67/MoonNATS.git
@@ -47,7 +47,9 @@ moon test --target all
 moon run cmd/main
 ```
 
-`cmd/main` 是不需要服务器的协议分片示例。网络示例需要运行 NATS Server；JetStream 示例需要 `-js`。
+`cmd/main` 可离线运行。它先打印 SUB 和 PUB 命令，最后两行应为 `0` 和 `2`。第一段数据只包含部分消息，补齐后解析器一次返回完整消息和 PING 两帧。
+
+网络示例需要运行 NATS Server，JetStream 示例需要 `-js`。
 
 ```sh
 nats-server -a 127.0.0.1 -p 4222 -js
