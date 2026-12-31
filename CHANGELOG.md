@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- Ship the corrected native README example and check its code blocks in the packaged-module smoke test.
+
 ## 0.4.4
 
 - Build and test with MoonBit 1.0.0-rc3+59b6157b9 and its matching core. Expose private-state handles as opaque types while retaining their public methods.
