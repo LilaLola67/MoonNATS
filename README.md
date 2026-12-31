@@ -65,14 +65,18 @@ moon run examples/object_release
 
 ## 库用法
 
-在 `moon.pkg` 导入：
+安装依赖后，在项目根目录创建 `readme_demo` 目录。将以下内容保存为 `readme_demo/moon.pkg`。
 
 ```moonbit
 import {
   "LilaLola67/moonnats/client",
-  "moonbitlang/core/async",
 }
+
+pkgtype(kind: "executable")
+supported_targets = "+native"
 ```
+
+将以下代码保存为 `readme_demo/main.mbt`。
 
 ```moonbit
 async fn main {
@@ -85,6 +89,13 @@ async fn main {
     c.unsubscribe(sub)
   })
 }
+```
+
+确保本地 NATS Server 正在监听 `127.0.0.1:4222`。在项目根目录运行以下命令，预期输出为 `orders.created`。
+
+```sh
+moon check --target native --deny-warn
+moon run readme_demo --target native
 ```
 
 `with_client` 管理后台任务和连接生命周期，离开作用域时取消读取任务并释放连接。`Client` 不应逃逸出该作用域。`flush()` 表示服务器已处理此前命令，JetStream 发布需检查 `PubAck`。

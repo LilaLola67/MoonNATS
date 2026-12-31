@@ -38,6 +38,12 @@ def main():
             encoding="utf-8")
         for example in ("pubsub", "tasks"):
             shutil.copytree(dependency / "examples" / example, consumer / example)
+        usage = (dependency / "README.md").read_text(encoding="utf-8").split("## 库用法\n", 1)[1].split("\n## ", 1)[0]
+        package_text, main_text = re.findall(r"```moonbit\n(.*?)```", usage, re.S)
+        demo = consumer / "readme_demo"
+        demo.mkdir()
+        (demo / "moon.pkg").write_text(package_text, encoding="utf-8")
+        (demo / "main.mbt").write_text(main_text, encoding="utf-8")
         env = {**os.environ, "MOONNATS_URL": "nats://127.0.0.1:14222"}
         subprocess.run(["moon", "check", "--target", "native", "--deny-warn"],
                        cwd=consumer, env=env, check=True, timeout=90)
